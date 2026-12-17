@@ -1,4 +1,4 @@
-# �ڴ��� ���� �� ���θ� ���
+# 코다이 광고 · 쇼핑몰 재고
 
 - 프로필: yesnet · 상태: done · 날짜: 2026-12-18
 - 레퍼런스: @etf_orca https://www.instagram.com/reel/Dgod6F8t_j9/ (좋아요 1 · 댓글 0 · 77초 · 12컷)
