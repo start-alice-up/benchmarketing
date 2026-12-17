@@ -1,0 +1,104 @@
+// 릴스 제작기 서버: 화면(web/) + 작업 폴더(work/) + /api
+// 실행: node server.mjs  →  http://localhost:4710
+import http from "node:http";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { readJ, writeJ } from "./pipeline/util.mjs";
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const WEB = path.join(ROOT, "web"), WORK = path.join(ROOT, "work"), TRASH = path.join(WORK, "_trash"), PROFILES = path.join(ROOT, "profiles");
+const PORT = +(process.env.PORT || 4710);
+mkdirSync(WORK, { recursive: true }); mkdirSync(PROFILES, { recursive: true });
+
+const okId = id => /^[a-z0-9_-]{4,40}$/i.test(id || "") && !id.startsWith("_");
+const pdir = id => { if (!okId(id)) throw new Error("작업 id가 올바르지 않아요"); return path.join(WORK, id); };
+const load = id => { const p = readJ(path.join(pdir(id), "project.json")); if (!p) throw new Error("작업을 찾을 수 없어요"); return p; };
+const save = p => writeJ(path.join(pdir(p.id), "project.json"), p);
+const jobOf = id => readJ(path.join(pdir(id), "job.json"), null);
+const today = () => { const d = new Date(); return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`; };
+const subOf = p => `${p.created} · 레퍼런스 ${p.links.length}개${(p.sources || []).length ? ` · 자료 ${p.sources.length}개` : ""}`;
+const profiles = () => readdirSync(PROFILES).filter(f => f.endsWith(".json")).map(f => readJ(path.join(PROFILES, f))).filter(Boolean);
+
+// ── 오래 걸리는 일(분석·제작)은 뒤에서 돌리고 job.json에 진행 상황을 적는다 ──
+const running = new Set();
+function startJob(id, step, fn) {
+  if (running.has(id)) throw new Error("이미 진행 중인 작업이에요");
+  const jf = path.join(pdir(id), "job.json"), job = { state: "running", step, logs: [], error: null, started: Date.now() };
+  const log = m => { job.logs.push(m); writeJ(jf, job); console.log(`[${id}] ${m}`); };
+  running.add(id); writeJ(jf, job);
+  fn(log).then(() => { job.state = "done"; }, e => { job.state = "error"; job.error = e.message; console.error(e);
+    const p = readJ(path.join(pdir(id), "project.json")); if (p) { p.state = step == "analyze" ? "new" : "planned"; save(p); } })
+    .finally(() => { running.delete(id); writeJ(jf, job); });
+}
+// 서버가 꺼졌다 켜지면 돌던 작업은 멈춘 것으로 표시
+for (const d of readdirSync(WORK)) { const jf = path.join(WORK, d, "job.json"), j = readJ(jf); if (j?.state == "running") { j.state = "error"; j.error = "서버가 다시 켜져서 멈췄어요. 다시 눌러 주세요."; writeJ(jf, j); } }
+
+const api = {
+  "GET /api/projects": () => ({ projects: readdirSync(WORK).filter(okId).map(d => readJ(path.join(WORK, d, "project.json"))).filter(Boolean)
+    .sort((a, b) => b.ts - a.ts).map(p => ({ id: p.id, name: p.name, sub: subOf(p), state: p.state, created: p.created, profile: p.profile, refs: (p.links || []).length,
+      dur: Object.values(p.vids || {}).find(v => v.role == "out")?.dur || null, score: p.state == "done" ? p.score || null : null })) }),
+  "GET /api/project": q => { const p = load(q.id); return { project: { ...p, sub: subOf(p) }, job: jobOf(q.id) }; },
+  "GET /api/profiles": () => ({ profiles: profiles() }),
+  "POST /api/new": () => { const id = "p" + Date.now().toString(36); mkdirSync(pdir(id), { recursive: true });
+    const p = { id, name: "새 작업 " + today(), created: today(), ts: Date.now(), state: "new", profile: profiles()[0]?.id || "", links: [], materials: [], info: "", sources: [], vids: {} };
+    save(p); return { project: { ...p, sub: subOf(p) } }; },
+  "POST /api/update": b => { const p = load(b.id); for (const k of ["links", "materials", "info", "profile"]) if (b[k] !== undefined) p[k] = b[k];
+    if (b.cast && typeof b.cast == "object") p.cast = Object.keys(b.cast).length ? b.cast : null;
+    if (Number.isInteger(b.cover) && p.covers?.[b.cover]) p.cover = p.covers[b.cover];
+    for (const k of ["title", "caption", "pinned"]) if (typeof b[k] == "string") p[k] = b[k];
+    // 고친 대본 저장
+    if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan?.[i] && l) { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; } });
+    // 문장별 화자·미디어 선택
+    if (Array.isArray(b.staging)) b.staging.forEach((s, i) => { if (p.plan?.[i]) { p.plan[i].speaker = s.speaker || null; p.plan[i].expr = s.expr || "neutral"; p.plan[i].turns = Array.isArray(s.turns) ? s.turns.map(t => ({ speaker: t.speaker || null, expr: t.expr || "neutral" })) : undefined; p.plan[i].media = s.media?.file ? s.media : null; } });
+    save(p); return { ok: true }; },
+  "POST /api/rename": b => { const p = load(b.id); p.name = String(b.name).slice(0, 60); save(p); return { ok: true }; },
+  "POST /api/delete": b => { mkdirSync(TRASH, { recursive: true }); renameSync(pdir(b.id), path.join(TRASH, b.id + "_" + Date.now())); return { ok: true }; },
+  "POST /api/profile": b => { if (!okId(b.id)) throw new Error("프로필 id는 영문·숫자로 적어 주세요"); writeJ(path.join(PROFILES, b.id + ".json"), b); return { ok: true }; },
+  "POST /api/analyze": async b => { const p = load(b.id);
+    if (b.links) p.links = b.links; if (b.info !== undefined) p.info = b.info;
+    if (!p.links.length) throw new Error("레퍼런스 링크를 넣어 주세요");
+    p.state = "analyzing"; save(p);
+    const { analyze } = await import("./pipeline/analyze.mjs");
+    startJob(p.id, "analyze", log => analyze(pdir(p.id), profiles().find(x => x.id == p.profile), log)); return { ok: true }; },
+  "POST /api/render": async b => { const p = load(b.id);
+    if (!(p.plan || []).length) throw new Error("먼저 기획하기로 기획안을 만들어 주세요");
+    if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan[i] && l) { p.plan[i].line = l; p.pairs[i][3][1] = l; } });
+    p.state = "rendering"; save(p);
+    let mod; try { mod = await import("./pipeline/produce.mjs"); } catch (e) { p.state = "planned"; save(p); throw new Error("영상 제작 기능을 불러오지 못했어요: " + e.message); }
+    startJob(p.id, "render", log => mod.produce(pdir(p.id), profiles().find(x => x.id == p.profile), log)); return { ok: true }; },
+  "POST /api/capcut": () => { throw new Error("캡컷 내보내기는 아직 준비 중이에요"); },
+};
+
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
+  ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".mp4": "video/mp4", ".mov": "video/quicktime", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".srt": "text/plain; charset=utf-8" };
+function sendFile(req, res, base, rel) {
+  const f = path.normalize(path.join(base, rel));
+  if (!f.startsWith(base) || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404).end("not found"); return; }
+  const size = statSync(f).size, type = MIME[path.extname(f).toLowerCase()] || "application/octet-stream", m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");
+  if (m) { const s = m[1] ? +m[1] : 0, e = m[2] ? Math.min(+m[2], size - 1) : size - 1;   // 영상 탐색용 부분 전송
+    res.writeHead(206, { "Content-Type": type, "Content-Range": `bytes ${s}-${e}/${size}`, "Accept-Ranges": "bytes", "Content-Length": e - s + 1 }); createReadStream(f, { start: s, end: e }).pipe(res);
+  } else { res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" }); createReadStream(f).pipe(res); }
+}
+const body = req => new Promise((ok, no) => { let s = ""; req.on("data", d => { s += d; if (s.length > 2e6) req.destroy(); }); req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(new Error("요청 형식 오류")); } }); });
+
+http.createServer(async (req, res) => {
+  const u = new URL(req.url, "http://x"), p = decodeURIComponent(u.pathname);
+  const json = (code, v) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(v)); };
+  try {
+    if (p == "/api/upload" && req.method == "PUT") {       // 소재 파일 올리기
+      const P = load(u.searchParams.get("id")), name = path.basename(u.searchParams.get("name") || "file").replace(/[^\w.\-가-힣 ]/g, "_");
+      const dir = path.join(pdir(P.id), "src"); mkdirSync(dir, { recursive: true });
+      await new Promise((ok, no) => req.pipe(createWriteStream(path.join(dir, name))).on("finish", ok).on("error", no));
+      if (!P.sources.includes(name)) P.sources.push(name); save(P); return json(200, { name });
+    }
+    if (p.startsWith("/api/")) {
+      const h = api[`${req.method} ${p}`]; if (!h) return json(404, { error: "없는 기능이에요" });
+      return json(200, await h(req.method == "GET" ? Object.fromEntries(u.searchParams) : await body(req)));
+    }
+    if (p.startsWith("/work/")) return sendFile(req, res, WORK, p.slice(6));
+    if (p == "/chars.js") return sendFile(req, res, path.join(ROOT, "pipeline", "scene"), "chars.js");
+    if (p.startsWith("/profiles/")) return sendFile(req, res, PROFILES, p.slice(10));
+    return sendFile(req, res, WEB, p == "/" ? "index.html" : p.slice(1));
+  } catch (e) { json(400, { error: e.message }); }
+}).listen(PORT, "127.0.0.1", () => console.log(`http://localhost:${PORT}`));

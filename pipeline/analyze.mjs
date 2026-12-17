@@ -1,0 +1,122 @@
+// 기획하기: 레퍼런스 받기 → 컷·받아쓰기·수치 → AI가 성공 공식 10 + 기획안
+import path from "node:path";
+import { fetchRef, analyzeVideo } from "./media.mjs";
+import { askJSON } from "./ai.mjs";
+import { readJ, writeJ, pad } from "./util.mjs";
+
+const KEYS = "abcdefgh";
+const n = v => (v == null ? null : Number(v).toLocaleString("ko-KR"));
+const tm = (a, b) => `${a.toFixed(1)}–${b.toFixed(1)}s`;
+
+export function refTable(P) {
+  return Object.entries(P.vids).filter(([, v]) => v.role == "ref").map(([k, v]) => {
+    const ct = P.ref_an[k].cut_text;
+    return `### 레퍼런스 ${k.toUpperCase()} — ${v.who} · ${v.dur}초 · ${v.cuts.length}컷 · ${v.meta}\n캡션: ${(v.caption || "").slice(0, 300)}\n` +
+      v.cuts.map((s, i) => `${k.toUpperCase()}#${i + 1} ${s.toFixed(1)}s | ${ct[i] || "(말 없음)"}`).join("\n") +
+      `\n컷 썸네일: ${v.framesDir.replace(/\\/g, "/")}/01.jpg ~ ${pad(v.cuts.length)}.jpg (필요하면 Read로 몇 장 확인)`;
+  }).join("\n\n");
+}
+
+function prompt(P, profile) {
+  const refs = Object.keys(P.vids).filter(k => P.vids[k].role == "ref");
+  return `당신은 인스타그램 릴스 기획자입니다. 아래 레퍼런스 릴스가 왜 잘 됐는지 분석해 "성공 공식 10"을 뽑고, 그 공식을 차례로 적용한 우리 릴스 기획안(대본)을 씁니다.
+
+## 내 계정
+${profile ? `이름: ${profile.name} · 분야: ${profile.field}\n말투: ${profile.tone}\n지켜야 할 규칙: ${(profile.rules || []).join(" / ")}` : "(프로필 없음 — 중립적인 정보 전달 말투)"}
+
+## 사실 메모 (대본에 쓸 수 있는 사실은 여기 적힌 것뿐입니다)
+${P.info || "(비어 있음)"}
+
+## 소재 링크
+${(P.materials || []).join("\n") || "(없음)"}
+
+## 넣을 수 있는 사진·영상 파일
+${(P.sources || []).join("\n") || "(없음)"}
+
+## 레퍼런스
+${refTable(P)}
+
+## 규칙
+- 공식은 정확히 10개. 각 공식은 [이름, 수식, 근거]. 수식은 "훅 = [대상] + [숫자] (0–2초)"처럼 빈칸을 대괄호로 둔 틀. 근거는 레퍼런스에서 실제로 본 것을 쓰고 끝에 장면 번호를 (${refs.length > 1 ? "A#1·2" : "#1·2"}) 형식으로 붙입니다.
+- 마지막 공식 하나는 리듬(길이 × 컷 길이 × 말 속도 × 자막 방식)입니다.
+- keyScene: 이 레퍼런스에서 시청자를 붙잡는 "핵심 장면" 종류를 한 낱말로(예: 음식 컷, 숫자 카드, 화면 시연). 그리고 레퍼런스 컷마다 장면 종류를 붙입니다.
+- 기획안은 레퍼런스의 문장 틀을 그대로 두고 단어만 우리 소재로 바꿉니다. 바꾼 단어는 <mark>…</mark>로 감쌉니다.
+- 사실 메모에 없는 숫자·날짜·조건·고유명사는 만들지 않습니다. 꼭 필요한데 메모에 없으면 ○○로 비워 두고 unverified에 무엇을 확인해야 하는지 적습니다.
+- 기본은 캐릭터 없는 해설 형식입니다: cast는 null, 모든 문장의 speaker는 null. 캐릭터는 두 입장이 맞서는 구도를 보여 주지 않으면 내용이 전달되지 않을 때만 씁니다. 재미나 장식을 위해 넣지 않습니다. 쓸 경우 castWhy에 이유를 한 줄로 적습니다.
+- (캐릭터를 쓸 때만) cast 2~3명: 이 소재에 실제로 나오는 기관·회사·인물·시청자 입장을 세웁니다. 누구인지 한눈에 알 수 있게 특징을 살립니다 — shape(blob|box|chip|building|coin|person: 기관은 building, 반도체·테크 회사는 chip, 사람은 person), color(그 대상을 떠올리게 하는 색 #hex), badge(가슴 이름표, 8자 이내), 사람이면 hair(short|side|long|bun|bald)·glasses·jacket(#hex), 그 밖에 hat(cap|hardhat|crown|judge)·tie·antenna, voice(male|female). 실제 로고는 그리지 않고 색과 이름표로만 나타냅니다. 실존 인물은 사실적인 얼굴이 아니라 옷·머리·안경 같은 알려진 특징만 단순하게 씁니다.
+- 한 줄(line)에 문장이 둘 이상이고 말하는 캐릭터가 바뀌면 turns에 문장 순서대로 [{"speaker":"a","expr":"angry"},{"speaker":"b","expr":"worried"}]를 적습니다. 묻는 말과 답하는 말은 반드시 다른 캐릭터가 말합니다. 캐릭터마다 말투(반말/존댓말)를 끝까지 같게 유지합니다. cast에는 style(말투: normal|bright|calm|cute|heavy)도 정합니다.
+- 대화 형식이면 문장마다 speaker(cast의 키)와 expr(말하는 캐릭터의 표정: neutral|angry|worried|happy|surprised|smug), react(듣는 캐릭터들의 표정)를 붙입니다. 해설 형식이면 speaker는 null.
+- media: 위 파일 목록에 어울리는 것이 있을 때만 {"file":"파일 이름","place":"bg(배경)|card(카드 안)|full(화면 전체)","motion":"zoomin|zoomout|panleft|panright|panup|none"}, 없으면 null. 목록에 없는 파일은 쓰지 않습니다.
+- 후킹 진단(hook): 레퍼런스의 표지(첫 화면)·표지 문구·첫 문장·캡션 첫 줄이 스크롤을 멈추게 하는지 평가합니다. {"ref":"레퍼런스 표지·첫 2초가 실제로 한 것","weak":"후킹에서 약한 점","fix":"우리가 다르게 할 점"}.
+- 표지 문구 후보(covers) 3개: 서로 다른 유형(숫자 충격 / 손실 회피 / 반전 질문 / 기한 압박 / 비밀 공개 중에서)으로 씁니다. band는 8자 이내 띠, l1·l2는 각각 12자 이내 큰 글자 두 줄. 사실 메모에 있는 숫자·이름만 씁니다. 과장·낚시(내용에 없는 약속)는 금지. 각 후보에 type과 why(왜 멈추게 되는지)를 붙이고, 가장 강한 것을 첫 번째에 둡니다.
+- 첫 문장(plan[0])은 표지 문구와 같은 약속을 2초 안에 말로 다시 겁니다.
+- 팔로우 이유(follow): 레퍼런스 계정은 조회 수에 비해 팔로워 전환이 좋습니다 — "이 계정을 팔로우하면 계속 도움이 된다"는 판단을 주기 때문입니다. 이 릴스 하나로 끝나지 않는, 계정이 꾸준히 주는 것을 한 줄 약속으로 씁니다(예: "매주 월요일 공시 한 장 요약"). 마지막 cta 문장과 캡션, 고정댓글에 이 약속을 넣습니다.
+- 게시 글: title(릴스 제목, 30자 이내, 표지 문구와 다른 표현), caption(설명: 첫 줄에 핵심 숫자나 질문 → 본문 3~5줄 요약 → 팔로우 이유 → 프로필 규칙의 안내 문구), hashtags(5~8개), pinned(고정댓글: 댓글을 쓰게 만드는 질문 하나 + 팔로우 이유). 레퍼런스 캡션의 구조를 참고하되 문장은 새로 씁니다.
+- 공식 10 가운데 하나는 표지·첫 화면 후킹, 하나는 팔로우 전환에 관한 것이어야 합니다.
+- 각 문장의 scene은 hook(큰 질문) / number(숫자 하나 강조) / compare(두 값 비교) / list(항목 2~4개) / quote(인용·설명 한 줄) / cta(저장·팔로우) 중 하나이고, data에 그 장면에 띄울 값을 넣습니다.
+
+## 출력 형식
+{"cast":null,"castWhy":"",
+ "hook":{"ref":"…","weak":"…","fix":"…"},"follow":"팔로우 이유 한 줄",
+ "keyScene":"…","sceneTypes":{"a":["훅","숫자 카드",…컷 수만큼]${refs.length > 1 ? ',"b":[…]' : ""}},
+ "f10":[["이름","수식","근거 (#n)"],… 10개],
+ "formula":"① … → ② … → ③ … 한 줄 요약",
+ "plan":[{"role":"① 단계 이름","why":"이 단계가 하는 일","ref":{"v":"a","cuts":[1,2],"line":"레퍼런스 문장(<mark>바뀔 단어</mark>)"} 또는 null,
+          "line":"우리 문장(<mark>바꾼 단어</mark>)","kind":"keep|swap|add","note":"무엇을 무엇으로 바꿨는지","formulas":[1,2],
+          "speaker":null,"media":null,
+          "scene":"hook|number|compare|list|quote|cta","data":{"label":"띠 문구","big":"큰 글자","sub":"보조 문구","items":[["이름","값"]]}}, …],
+ "unverified":["확인이 필요한 것", …],
+ "covers":[{"band":"띠","l1":"큰 글자 첫 줄","l2":"강조 둘째 줄","type":"숫자 충격","why":"…"}, … 3개],
+ "title":"릴스 제목","caption":"설명 글","hashtags":["#…"],"pinned":"고정댓글"}`;
+}
+
+function check(j, P) {
+  if (!Array.isArray(j.f10) || j.f10.length !== 10 || j.f10.some(f => !Array.isArray(f) || f.length < 3)) return "f10은 [이름,수식,근거] 10개여야 함";
+  if (!Array.isArray(j.plan) || j.plan.length < 3) return "plan 문장이 3개 이상이어야 함";
+  if (!Array.isArray(j.covers) || j.covers.length < 3 || j.covers.some(c => !c.l1)) return "covers는 {band,l1,l2,type,why} 3개여야 함";
+  if (!j.title || !j.caption || !j.pinned) return "title·caption·pinned 필요";
+  for (const p of j.plan) {
+    if (!p.line || !p.role) return "plan 항목에 role·line 필요";
+    if (p.ref && !P.vids[p.ref.v]) return `plan의 ref.v(${p.ref.v})가 레퍼런스 키가 아님`;
+  }
+  return null;
+}
+
+export async function analyze(dir, profile, log) {
+  const pf = path.join(dir, "project.json");
+  const P = readJ(pf);
+  P.vids = {}; P.ref_an = {}; P.metrics = {};
+  for (let i = 0; i < P.links.length; i++) {
+    const k = KEYS[i], rd = path.join(dir, "refs", k);
+    log(`레퍼런스 ${P.links.length > 1 ? k.toUpperCase() + " " : ""}받는 중…`);
+    const r = await fetchRef(P.links[i], rd);
+    const a = await analyzeVideo(r.file, rd, s => log(`레퍼런스 ${P.links.length > 1 ? k.toUpperCase() + " " : ""}${s}`));
+    const meta = [r.views != null && `조회 ${n(r.views)}`, r.likes != null && `좋아요 ${n(r.likes)}`, r.comments != null && `댓글 ${n(r.comments)}`, `${Math.round(a.dur)}초`, `${a.cuts.length}컷`].filter(Boolean).join(" · ");
+    P.vids[k] = { role: "ref", badge: P.links.length > 1 ? `레퍼런스 ${k.toUpperCase()}` : "레퍼런스", who: r.who, src: `/work/${P.id}/refs/${k}/reference.mp4`, frames: `/work/${P.id}/refs/${k}/frames`,
+      framesDir: path.join(rd, "frames"), dur: a.dur, cuts: a.cuts, link: P.links[i], title: `${r.who} · ${r.title}`.slice(0, 70), meta, caption: r.caption, stats: { views: r.views, likes: r.likes, comments: r.comments } };
+    P.ref_an[k] = { cut_text: a.cut_text, text: a.text };
+    P.metrics[k] = a.m;
+    writeJ(pf, P);
+  }
+  log("성공 공식 10개와 기획안 쓰는 중…");
+  const j = await askJSON({ dir, name: "plan", prompt: prompt(P, profile), check: x => check(x, P), log });
+
+  // 화면이 쓰는 형식으로 바꿔 담는다
+  P.keyScene = j.keyScene || "핵심 장면";
+  P.cast = j.cast && Object.keys(j.cast).length ? j.cast : null; P.castWhy = j.castWhy || "";
+  P.hook = j.hook || null; P.follow = j.follow || ""; P.covers = j.covers; P.title = j.title;
+  for (const k of Object.keys(P.vids)) P.ref_an[k].scene_types = j.sceneTypes?.[k] || [];
+  P.f10 = j.f10.map(f => f.slice(0, 3));
+  P.formula = j.formula || "";
+  P.plan = j.plan;
+  P.planF = j.plan.map(p => p.formulas || []);
+  P.pairs = j.plan.map(p => {
+    const ref = p.ref ? (() => { const V = P.vids[p.ref.v], c = (p.ref.cuts || []).filter(x => x >= 1 && x <= V.cuts.length);
+      const a = V.cuts[(c[0] || 1) - 1], b = V.cuts[c[c.length - 1]] ?? V.dur; return [p.ref.v, tm(a, b), p.ref.line || "", c]; })() : null;
+    return [p.role, p.why || "", ref, ["", p.line, []], p.kind || "swap", p.note || ""];
+  });
+  P.unverified = j.unverified || [];
+  P.cover = j.covers[0]; P.caption = j.caption || ""; P.hashtags = j.hashtags || []; P.pinned = j.pinned || "";
+  P.state = "planned";
+  writeJ(pf, P);
+}

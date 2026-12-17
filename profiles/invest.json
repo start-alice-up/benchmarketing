@@ -1,0 +1,31 @@
+{
+ "id": "invest",
+ "name": "투자 소식 계정",
+ "field": "주식·ETF 뉴스 해설",
+ "tone": "~해요체. 짧은 문장. 숫자를 먼저 말하고 뜻을 한 줄로 풀어 줌.",
+ "rules": [
+  "매수·매도 권유로 읽히는 표현 금지(사세요/파세요/오릅니다)",
+  "숫자·날짜는 사실 메모에 출처가 있는 것만",
+  "마지막에 '투자 판단은 본인 책임' 안내"
+ ],
+ "disclaimer": "투자 판단과 책임은 본인에게 있어요",
+ "theme": {
+  "bg": "#0b0d12",
+  "ink": "#ffffff",
+  "accent": "#ffd60a",
+  "alert": "#e5343d",
+  "good": "#6ea800"
+ },
+ "characters": {
+  "a": {
+   "name": "따져 묻는 쪽",
+   "img": "chars/asker.svg",
+   "voice": "ko-KR-InJoonNeural"
+  },
+  "b": {
+   "name": "답하는 쪽",
+   "img": "chars/answerer.svg",
+   "voice": "ko-KR-SunHiNeural"
+  }
+ }
+}

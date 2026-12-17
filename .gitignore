@@ -1,0 +1,12 @@
+node_modules/
+work/
+tools/cb/
+tools/qw/
+tools/*.log
+*.mp4
+*.mov
+*.wav
+*.mp3
+.env
+.env.*
+__pycache__/

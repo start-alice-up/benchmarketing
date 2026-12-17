@@ -1,0 +1,338 @@
+// 화면 로직. 데이터는 모두 로컬 서버(/api)에서 온다.
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// AI가 쓴 문장은 <mark>·<br>·<span class="add">만 살린다
+const rich = s => esc(s).replace(/&lt;(\/?mark|br\s*\/?|\/span)&gt;/g, "<$1>").replace(/&lt;span class=&quot;add&quot;&gt;/g, '<span class="add">');
+const ms = (n, c = "") => `<span translate="no" class="notranslate ms ${c}">${n}</span>`;
+let P = null, RUNS = [], CUR = null, PROFILES = [], POLL = null, ROUTE = "home", HOME_F = "", FB_F = "", PF_CUR = null;
+
+$("logo").innerHTML = BRAND.logo; $("bname").textContent = BRAND.name; document.title = BRAND.name;
+
+function toast(m, t = 2600) { const e = $("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove("on"), t); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || r.statusText); return j;
+}
+function ask({ title, msg = "", input = null, ok = "확인", danger = false }) {
+  return new Promise(res => { const m = $("modal"), i = $("mInput"), o = $("mOk");
+    $("mTitle").textContent = title; $("mMsg").textContent = msg; $("mMsg").hidden = !msg; i.hidden = input === null; i.value = input ?? ""; o.textContent = ok; o.classList.toggle("red", danger); m.hidden = false;
+    if (input !== null) setTimeout(() => { i.focus(); i.select(); }, 30);
+    const done = v => { m.hidden = true; o.onclick = $("mNo").onclick = i.onkeydown = null; res(v); };
+    o.onclick = () => done(input !== null ? i.value.trim() : true); $("mNo").onclick = () => done(null);
+    i.onkeydown = e => { if (e.key == "Enter") o.click(); if (e.key == "Escape") done(null); }; });
+}
+async function copyText(id) { try { await navigator.clipboard.writeText($(id).innerText.trim()); toast("복사됨"); } catch (e) { toast("복사 실패"); } }
+
+// ── 이동 ──
+const ALIAS = { make: "source", stats: "report", feedback: "report", kit: "publish" };
+const NEED = ["source", "plan", "result", "report", "publish"];   // 작업이 있어야 열리는 화면
+function go(r) { if (location.hash != "#" + r) location.hash = r; else route(); }
+function route() {
+  let r = location.hash.slice(1); r = ALIAS[r] || r; if (!$("p-" + r)) r = "home";
+  if (NEED.includes(r) && !P) r = "home";
+  ROUTE = r;
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id == "p-" + r));
+  document.querySelectorAll("#nav a").forEach(a => { a.classList.toggle("on", a.dataset.r == r); a.classList.toggle("off", NEED.includes(a.dataset.r) && !P); });
+  if (r != "result") document.querySelectorAll("video").forEach(v => v.pause());
+  $("main").scrollTop = 0;
+}
+addEventListener("hashchange", route);
+const landing = p => p.state == "done" ? "result" : (p.plan || []).length || p.state == "planned" ? "plan" : "source";
+
+// ── 장면 썸네일 ──
+const refKeys = () => Object.keys(P.vids || {}).filter(k => P.vids[k].role == "ref");
+const outKey = () => Object.keys(P.vids || {}).find(k => P.vids[k].role == "out");
+function seek(v, t) { if (ROUTE != "result") go("result"); setTimeout(() => { const el = $("v-" + v); if (!el) return; el.currentTime = t + 0.05; el.play().catch(() => {}); }, 60); }
+function strip(v, a) {
+  const V = P.vids[v]; if (!V || !a || !a.length) return "";
+  const multi = refKeys().length > 1 && V.role == "ref";
+  return `<div class="strip">${a.filter(i => V.cuts[i - 1] !== undefined).slice(0, 8).map(i => `<button class="shot" title="${(+V.cuts[i - 1]).toFixed(1)}s" onclick="seek('${v}',${V.cuts[i - 1]})">
+    <img loading="lazy" src="${V.frames}/${pad(i)}.jpg" alt=""><span>${multi ? v.toUpperCase() : ""}#${i}</span></button>`).join("")}</div>`;
+}
+// "A#5~8", "#9·10" 같은 장면 번호 찾기
+function cutRefs(text) {
+  const out = {}, refs = refKeys(), re = /(?:([A-H])\s*)?#\s*(\d+(?:\s*[·,~\-–]\s*\d+)*)/g; let m;
+  while ((m = re.exec(String(text)))) {
+    const v = m[1] && P.vids[m[1].toLowerCase()] ? m[1].toLowerCase() : refs[0]; if (!v) continue;
+    for (const part of m[2].split(/[·,]/)) { const [a, b] = part.split(/[~\-–]/).map(x => parseInt(x));
+      for (let k = a; k <= (b || a) && k - a < 8; k++) (out[v] = out[v] || new Set()).add(k); }
+  }
+  return Object.entries(out).map(([v, s]) => [v, [...s].sort((x, y) => x - y)]);
+}
+
+// ── 공통 값 ──
+const STATE = { new: "준비", analyzing: "분석 중", planned: "기획", rendering: "제작 중", done: "완성" };
+const STATE_C = { new: "", analyzing: "b", planned: "y", rendering: "b", done: "g" };
+const EXPRS = [["neutral", "보통"], ["angry", "화남"], ["worried", "곤란"], ["happy", "기쁨"], ["surprised", "놀람"], ["smug", "자신만만"]];
+const PLACES = [["bg", "배경"], ["card", "카드"], ["full", "전체"]];
+const MOTIONS = [["zoomin", "확대"], ["zoomout", "축소"], ["panleft", "왼쪽"], ["panright", "오른쪽"], ["panup", "위"], ["none", "고정"]];
+const STYLES = [["normal", "보통"], ["bright", "밝게"], ["calm", "차분하게"], ["cute", "귀엽게"], ["heavy", "무겁게"]];
+const SHAPES = [["blob", "둥근 몸"], ["box", "네모"], ["chip", "칩"], ["building", "건물"], ["coin", "동전"], ["person", "사람"]];
+const HATS = [["", "없음"], ["cap", "야구 모자"], ["hardhat", "안전모"], ["crown", "왕관"], ["judge", "학사모"]];
+const HAIRS = [["short", "짧은 머리"], ["side", "가르마"], ["long", "긴 머리"], ["bun", "올림머리"], ["bald", "민머리"]];
+const CVOICES = [["male", "남 1"], ["female", "여 1"], ["third", "남 2"]];
+const GRADE = { ok: ["잘 됨", "g", "check_circle"], mid: ["보완", "y", "error"], no: ["확인", "r", "cancel"] };
+const opt = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${v == (cur ?? "") ? " selected" : ""}>${esc(t)}</option>`).join("");
+const sentencesOf = h => String(h).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/○+/g, " ").replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").trim().split(/(?<=[.?!])\s+/).filter(Boolean);
+const castNow = () => P?.cast || {};   // 캐릭터는 기획에서 정했을 때만
+const charArt = (c, ex = "neutral") => c.file ? `<img src="/work/${esc(P.id)}/src/${esc(c.file)}" alt="">` : c.img ? `<img src="/profiles/${esc(c.img)}" alt="">` : charSVG(c, ex, 0);
+
+// ── 상단 바 ──
+function drawTop() {
+  $("pkName").textContent = P ? P.name : "선택";
+  const c = $("stChip"); c.hidden = !P; if (P) { c.textContent = STATE[P.state] || ""; c.className = "chip " + (STATE_C[P.state] || ""); }
+  $("moreBtn").style.visibility = P ? "visible" : "hidden";
+}
+function closeMenus(e) { if (!e || !e.target.closest(".picker")) $("pkMenu").hidden = true; if (!e || !e.target.closest(".more")) $("moreMenu").hidden = true; }
+addEventListener("click", closeMenus);
+addEventListener("keydown", e => { if (e.key == "Escape") closeMenus(); if (e.key == "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); togglePicker(true); } });
+function togglePicker(open) { const m = $("pkMenu"); m.hidden = open === true ? false : !m.hidden; if (!m.hidden) { $("pkQ").value = ""; drawPicker(); setTimeout(() => $("pkQ").focus(), 20); } }
+function toggleMore() { $("moreMenu").hidden = !$("moreMenu").hidden; }
+function pickerList() { const q = $("pkQ").value.trim().toLowerCase(); return RUNS.filter(r => !q || r.name.toLowerCase().includes(q)); }
+function drawPicker() { $("pkList").innerHTML = pickerList().map((r, i) => `<button class="mi${r.id == CUR ? " on" : ""}${i == 0 && $("pkQ").value ? " act" : ""}" onclick="openRun('${r.id}')">${ms("movie")}<span class="n">${esc(r.name)}</span><small>${STATE[r.state] || ""}</small></button>`).join("") || '<div class="empty">없음</div>'; }
+function pickerKey(e) { if (e.key == "Enter") { const r = pickerList()[0]; if (r) openRun(r.id); } }
+
+// ── 홈 ──
+function drawHome() {
+  const n = s => RUNS.filter(r => s.includes(r.state)).length;
+  $("homeCards").innerHTML = [["전체", RUNS.length], ["완성", n(["done"])], ["기획", n(["planned"])], ["준비", n(["new"])]].map(([t, v]) => `<div class="kpi"><small>${t}</small><b>${v}</b></div>`).join("");
+  const F = [["", "전체"], ["new", "준비"], ["planned", "기획"], ["done", "완성"]];
+  $("homeFilter").innerHTML = F.map(([k, t]) => `<button class="chip${HOME_F == k ? " on" : ""}" onclick="HOME_F='${k}';drawHome()">${t}</button>`).join("");
+  const rows = RUNS.filter(r => !HOME_F || r.state == HOME_F);
+  $("homeTable").innerHTML = rows.length ? `<tr><th>이름</th><th>상태</th><th>프로필</th><th class="num">레퍼런스</th><th class="num">길이</th><th>피드백</th><th class="num">날짜</th><th></th></tr>` + rows.map(r => `<tr class="click${r.id == CUR ? " sel" : ""}" onclick="openRun('${r.id}')">
+      <td>${esc(r.name)}</td><td><span class="chip ${STATE_C[r.state] || ""}">${STATE[r.state] || ""}</span></td><td>${esc(PROFILES.find(p => p.id == r.profile)?.name || "")}</td>
+      <td class="num">${r.refs ?? ""}</td><td class="num">${r.dur ? (+r.dur).toFixed(1) + "초" : ""}</td>
+      <td>${r.score ? `<span class="chips"><span class="chip g">${r.score[0]}</span><span class="chip y">${r.score[1]}</span><span class="chip r">${r.score[2]}</span></span>` : ""}</td>
+      <td class="num">${esc(r.created || "")}</td>
+      <td><div class="acts"><button class="ib s" title="이름 바꾸기" onclick="event.stopPropagation();renameRun('${r.id}')">${ms("edit")}</button><button class="ib s" title="삭제" onclick="event.stopPropagation();delRun('${r.id}')">${ms("delete")}</button></div></td></tr>`).join("")
+    : '<tr><td class="empty">없음</td></tr>';
+}
+
+// ── 작업 화면 그리기 ──
+function render() {
+  drawTop(); drawHome();
+  ["refList", "srcs", "result", "fbList", "formula", "pairs", "finalScript", "statBox", "f10", "plan", "unv", "kitBox", "cast", "timeline", "score", "note", "fbFilter", "hook"].forEach(id => $(id).innerHTML = "");
+  $("finalMeta").textContent = ""; $("dlBtn").hidden = true; $("tlCard").hidden = true;
+  if (!P) return route();
+  const V = P.vids || {}, refs = refKeys(), out = outKey(), lock = P.state != "new";
+
+  // 소재
+  $("refList").innerHTML = refs.length ? refs.map(k => `<div class="ref"><img src="${V[k].frames}/01.jpg" alt=""><div class="t"><b>${refs.length > 1 ? k.toUpperCase() + " · " : ""}${esc(V[k].who || V[k].title)}</b><small>${esc(V[k].meta)}</small><small><a href="${esc(V[k].link)}" target="_blank" rel="noopener">${esc(V[k].link)}</a></small></div></div>`).join("")
+    : (P.links || []).map((l, i) => `<div class="ref"><div class="t"><b>${P.links.length > 1 ? "ABCDEFGH"[i] + " · " : ""}${esc(l)}</b></div><button class="ib s" title="빼기" onclick="removeLink(${i})">${ms("close")}</button></div>`).join("");
+  $("profile").innerHTML = PROFILES.map(p => `<option value="${esc(p.id)}"${p.id == P.profile ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+  $("info").value = P.info || ""; $("materials").value = (P.materials || []).join("\n");
+  $("srcs").innerHTML = (P.sources || []).map(n => `<span class="chip">${ms(/\.(png|jpe?g|webp|gif)$/i.test(n) ? "image" : "movie", "sm")}${esc(n)}</span>`).join("");
+  $("linkIn").disabled = lock; $("planBtn").disabled = !!(P.plan || []).length;
+
+  // 기획
+  $("f10").innerHTML = (P.f10 || []).length ? `<tr><th></th><th>공식</th><th>수식</th><th>근거</th></tr>` + P.f10.map(([n, eq, why], i) => `<tr><td class="idx top">${pad(i + 1)}</td><td class="top" style="white-space:nowrap"><b>${esc(n)}</b></td><td class="top"><code>${esc(eq)}</code></td><td class="top">${esc(why)}${cutRefs(why).map(([v, a]) => strip(v, a)).join("")}</td></tr>`).join("") : '<tr><td class="empty">없음</td></tr>';
+  $("unv").innerHTML = (P.unverified || []).length ? `<div class="banner">${ms("warning")}<div><b>확인 필요</b><ul>${P.unverified.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>` : "";
+  const cast = castNow(), ck = Object.keys(cast);
+  $("cast").innerHTML = ck.map(k => `<span class="castc">${charArt(cast[k])}${esc(cast[k].name || k)}</span>`).join("") || '<span class="chip">없음</span>';
+  $("hook").innerHTML = P.hook || P.follow ? `<div class="card"><table class="tb">${[["레퍼런스 훅", P.hook?.ref], ["약점", P.hook?.weak], ["우리", P.hook?.fix], ["팔로우 이유", P.follow]].filter(x => x[1]).map(([k, v]) => `<tr><td style="width:120px;color:var(--tx2);white-space:nowrap">${k}</td><td>${esc(v)}</td></tr>`).join("")}</table></div>` : "";
+  $("plan").innerHTML = (P.pairs || []).length ? P.pairs.map(([role, , , [, ol]], i) => { const f = (P.planF || [])[i] || [], pl = (P.plan || [])[i] || {}, m = pl.media || {}, sens = sentencesOf(ol);
+    return `<tr><td class="idx">${pad(i + 1)}</td><td>
+      <div class="chips" style="margin-bottom:6px"><span class="chip">${esc(role)}</span>${f.map(n => `<span class="chip b" title="${esc(P.f10?.[n - 1]?.[0] || "")}">공식 ${pad(n)}</span>`).join("")}</div>
+      <p class="pline">${rich(ol)}</p>
+      <div class="stage" onchange="saveStaging()">
+        ${sens.map((sen, k) => { const tn = pl.turns?.[k] || {};
+          return `<div class="turn">${sens.length > 1 ? `<small title="${esc(sen)}">${esc(sen)}</small>` : ""}<select class="sel" data-k="speaker" title="캐릭터">${opt([["", "해설"], ...ck.map(c => [c, cast[c].name || c])], tn.speaker ?? pl.speaker)}</select><select class="sel" data-k="expr" title="표정">${opt(EXPRS, tn.expr || pl.expr || "neutral")}</select>
+          ${k == sens.length - 1 ? `<select class="sel" data-k="file" title="사진·영상">${opt([["", "미디어 없음"], ...(P.sources || []).map(n => [n, n])], m.file)}</select><select class="sel" data-k="place" title="자리">${opt(PLACES, m.place || "bg")}</select><select class="sel" data-k="motion" title="움직임">${opt(MOTIONS, m.motion || "zoomin")}</select>` : ""}</div>`; }).join("")}
+      </div></td></tr>`; }).join("") : '<tr><td class="empty">없음</td></tr>';
+  $("formula").innerHTML = P.formula ? `<div class="banner" style="background:var(--blb);border-color:#d2e3fc">${ms("functions")}<code style="background:none">${esc(P.formula)}</code></div>` : "";
+  const KEEP = { keep: "keep", swap: "swap", add: "addk" };
+  $("pairs").innerHTML = (P.pairs || []).length ? `<tr><th></th><th>단계</th><th>레퍼런스</th><th>우리</th></tr>` + P.pairs.map(([role, why, ref, [ot, ol, oa], k, kt], i) => `<tr><td class="idx top">${pad(i + 1)}</td>
+      <td class="top" style="width:18%"><b>${esc(role)}</b><br><small style="color:var(--tx2)">${esc(why)}</small></td>
+      <td class="top" style="width:38%">${ref ? `<small style="color:var(--tx3)">${esc(ref[1])}</small><br>${rich(ref[2])}${strip(ref[0], ref[3])}` : "—"}</td>
+      <td class="top"><small class="${KEEP[k] || ""}">${esc(kt)}${ot ? " · " + esc(ot) : ""}</small><br>${rich(ol)}${out ? strip(out, oa) : ""}</td></tr>`).join("") : '<tr><td class="empty">없음</td></tr>';
+
+  // 결과
+  const vidBox = k => { const x = V[k], o = x.role == "out";
+    return `<div class="vid"><div class="lab"><span class="chip ${o ? "b" : ""}">${o ? "완성" : "레퍼런스" + (refs.length > 1 ? " " + k.toUpperCase() : "")}</span>${esc(x.who)}<small>${(+x.dur).toFixed(1)}초 · ${x.cuts.length}컷</small></div><video id="v-${k}" src="${x.src}#t=0.5" controls playsinline preload="metadata"></video></div>`; };
+  $("result").style.setProperty("--nc", Math.max(2, refs.length + 1));
+  $("result").innerHTML = refs.length ? refs.map(vidBox).join("") + (out ? vidBox(out) : `<div class="vid"><div class="lab"><span class="chip b">완성</span></div><div class="pend">${ms("hourglass_empty")}</div></div>`) : '<div class="empty">없음</div>';
+  if (out) { $("dlBtn").hidden = false; $("dlBtn").href = V[out].src; }
+  const tracks = [...refs, ...(out ? [out] : [])];
+  if (tracks.length) { $("tlCard").hidden = false; const mx = Math.max(...tracks.map(k => +V[k].dur));
+    $("timeline").innerHTML = tracks.map(k => { const x = V[k], c = x.cuts;
+      return `<div class="tl${x.role == "out" ? " o" : ""}"><small>${x.role == "out" ? "완성" : esc(x.who)}</small><div class="trk" style="max-width:${(+x.dur / mx * 100).toFixed(1)}%">${c.map((t, i) => { const d = (c[i + 1] ?? +x.dur) - t;
+        return `<button style="flex:${Math.max(d, 0.05).toFixed(2)}" title="#${i + 1} · ${(+t).toFixed(1)}s · ${d.toFixed(1)}초" onclick="seek('${k}',${t})">${d >= mx / 22 ? i + 1 : ""}</button>`; }).join("")}</div><span class="end">${(+x.dur).toFixed(1)}초</span></div>`; }).join(""); }
+
+  // 게시
+  const field = (t, k, rows) => `<div class="card kit"><div class="ch"><h2>${t}</h2><div class="grow"></div><button class="ib" title="복사" onclick="navigator.clipboard.writeText($('k-${k}').value).then(()=>toast('복사됨'))">${ms("content_copy")}</button></div><div class="cb"><textarea class="in" id="k-${k}" rows="${rows}" onchange="saveKit('${k}',this.value)">${esc(P[k] || "")}</textarea></div></div>`;
+  const cur = (P.covers || []).findIndex(c => c.l1 == P.cover?.l1 && c.l2 == P.cover?.l2);
+  $("kitBox").innerHTML = P.caption || P.cover ? `<div class="card kit" style="grid-column:1/-1"><div class="ch"><h2>표지</h2></div><div class="cb covers">
+      ${P.coverFile ? `<img src="${P.coverFile}" alt="">` : ""}
+      ${(P.covers || (P.cover ? [P.cover] : [])).map((c, i) => `<button class="cov${i == Math.max(cur, 0) ? " on" : ""}" onclick="pickCover(${i})"><span class="chips">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}</span><i>${esc(c.band || "")}</i><b>${esc(c.l1 || "")}</b><b class="l2">${esc(c.l2 || "")}</b><small>${esc(c.why || "")}</small></button>`).join("")}</div></div>`
+    + field("제목", "title", 1) + field("고정댓글", "pinned", 3)
+    + `<div class="card kit" style="grid-column:1/-1"><div class="ch"><h2>설명</h2><div class="grow"></div><button class="ib" title="복사" onclick="navigator.clipboard.writeText($('k-caption').value+'\n\n'+(P.hashtags||[]).join(' ')).then(()=>toast('복사됨'))">${ms("content_copy")}</button></div><div class="cb"><textarea class="in" id="k-caption" rows="9" onchange="saveKit('caption',this.value)">${esc(P.caption || "")}</textarea><div class="chips" style="margin-top:12px">${(P.hashtags || []).map(h => `<span class="chip">${esc(h)}</span>`).join("")}</div></div></div>` : '<div class="empty">없음</div>';
+
+  // 보고서
+  if (out && P.stats) {
+    const num = s => { const m = /-?\d+(\.\d+)?/.exec(String(s).replace(/,/g, "")); return m ? +m[0] : null; };
+    $("statBox").innerHTML = P.stats.rows.map(r => { const o = r[r.length - 1], ov = Array.isArray(o) ? o[0] : o, cls = Array.isArray(o) ? o[1] : "", rv = Array.isArray(r[1]) ? r[1][0] : r[1];
+      const a = num(rv), b = num(ov), pct = a && b !== null ? (b - a) / Math.abs(a) * 100 : null;
+      return `<div class="sc"><small>${esc(r[0])}</small><b>${esc(ov)}</b><span class="d ${esc(cls)}">${pct === null || Math.abs(pct) < 0.5 ? "" : ms(pct > 0 ? "arrow_upward" : "arrow_downward") + Math.abs(pct).toFixed(0) + "%"}</span><span class="rf">${esc(rv)}</span></div>`; }).join("");
+    $("score").innerHTML = ["ok", "mid", "no"].map((k, i) => `<span class="chip ${GRADE[k][1]}">${ms(GRADE[k][2], "sm")}${GRADE[k][0]} ${P.score?.[i] ?? 0}</span>`).join("");
+    $("note").innerHTML = P.note ? `<div class="banner r">${ms("report")}<div>${esc(P.note)}</div></div>` : "";
+    drawFb();
+    $("finalMeta").textContent = P.final?.meta || "";
+    $("finalScript").innerHTML = (P.final?.lines || []).map(l => `<p>${rich(l)}</p>`).join("");
+  } else { $("statBox").innerHTML = '<div class="empty" style="grid-column:1/-1">없음</div>'; $("fbList").innerHTML = '<div class="empty">없음</div>'; }
+  route();
+}
+function drawFb() { const V = P.vids, fb = P.fb || [], cnt = k => fb.filter(x => x[0] == k).length;
+  $("fbFilter").innerHTML = [["", "전체", fb.length], ["no", "확인", cnt("no")], ["mid", "보완", cnt("mid")], ["ok", "잘 됨", cnt("ok")]].map(([k, t, n]) => `<button class="chip${FB_F == k ? " on" : ""}" onclick="FB_F='${k}';drawFb()">${t} ${n}</button>`).join("");
+  $("fbList").innerHTML = fb.filter(x => !FB_F || x[0] == FB_F).map(([c, h, [rv, rt, ra], [ov, ot, oa], fx]) => { const g = GRADE[c] || [c, "", "help"];
+    return `<div class="fb"><div><span class="chip ${g[1]}">${ms(g[2], "sm")}${g[0]}</span><h3>${esc(h)}</h3></div>
+      <div><div class="k">레퍼런스</div>${esc(rt)}${strip(rv, ra)}</div><div><div class="k">완성</div>${esc(ot)}${strip(ov, oa)}</div><div><div class="k">수정</div>${esc(fx)}</div></div>`; }).join("") || '<div class="empty">없음</div>'; }
+
+// ── 문장별 연출 ──
+async function saveStaging() {
+  const staging = [...document.querySelectorAll("#plan .stage")].map(el => { const g = k => el.querySelector(`[data-k=${k}]`)?.value || "";
+    const turns = [...el.querySelectorAll(".turn")].map(t => ({ speaker: t.querySelector("[data-k=speaker]").value || null, expr: t.querySelector("[data-k=expr]").value }));
+    return { speaker: turns[0]?.speaker || "", expr: turns[0]?.expr || "neutral", turns, media: g("file") ? { file: g("file"), place: g("place"), motion: g("motion") } : null }; });
+  staging.forEach((s, i) => P.plan[i] && Object.assign(P.plan[i], s));
+  try { await api("/api/update", { id: P.id, staging }); } catch (e) { toast(e.message); }
+}
+const planLines = () => [...document.querySelectorAll("#plan .pline")].map(p => p.innerHTML.replace(/<br\s*\/?>/g, " ").trim());
+async function editPlan() { const ps = [...document.querySelectorAll("#plan .pline")]; if (!ps.length) return; const on = !ps[0].isContentEditable;
+  ps.forEach(p => p.contentEditable = on); $("editBtn").innerHTML = on ? ms("check") + "완료" : ms("edit") + "수정"; $("editBtn").classList.toggle("fill", on);
+  if (on) return ps[0].focus();
+  const lines = planLines(); try { await api("/api/update", { id: P.id, lines }); lines.forEach((l, i) => { if (P.plan[i]) { P.plan[i].line = l; P.pairs[i][3][1] = l; } }); render(); toast("저장됨"); } catch (e) { toast(e.message); } }
+document.querySelectorAll("#planTabs button").forEach(b => b.onclick = () => { document.querySelectorAll("#planTabs button").forEach(x => x.classList.toggle("on", x == b)); document.querySelectorAll("#p-plan [data-tab]").forEach(d => d.hidden = d.dataset.tab != b.dataset.t); });
+
+// ── 게시 글 ──
+async function saveKit(k, v) { P[k] = v; try { await api("/api/update", { id: P.id, [k]: v }); toast("저장됨"); } catch (e) { toast(e.message); } }
+async function pickCover(i) { if (!P.covers?.[i]) return; P.cover = P.covers[i]; try { await api("/api/update", { id: P.id, cover: i }); render(); toast(P.coverFile ? "다음 제작부터 적용" : "저장됨"); } catch (e) { toast(e.message); } }
+
+// ── 캐릭터 편집 ──
+let CE = null;
+function openCharEd() { if (!P) return; const cast = JSON.parse(JSON.stringify(castNow()));
+  if (!Object.keys(cast).length) cast.a = { name: "캐릭터 1", shape: "blob", color: "#7cf5c4", voice: "female" };
+  CE = { cast, cur: Object.keys(cast)[0] }; $("charEd").hidden = false; drawCharEd(); }
+function closeCharEd() { $("charEd").hidden = true; CE = null; }
+function drawCharEd() { const c = CE.cast[CE.cur], keys = Object.keys(CE.cast), own = !!(c.file || c.img);
+  const sel = (k, label, list, cur) => `<label>${label}<select class="in" data-f="${k}">${opt(list, cur)}</select></label>`;
+  const col = (k, label, def) => `<label>${label}<input type="color" data-f="${k}" value="${esc(c[k] || def)}"></label>`;
+  const chk = (k, label) => `<label><input type="checkbox" data-f="${k}"${c[k] ? " checked" : ""}>${label}</label>`;
+  $("ceTabs").innerHTML = keys.map(k => `<button class="cetab${k == CE.cur ? " on" : ""}" onclick="CE.cur='${k}';drawCharEd()">${charArt(CE.cast[k])}<span>${esc(CE.cast[k].name || k)}</span></button>`).join("")
+    + (keys.length < 3 ? `<button class="cetab add" onclick="addChar()">${ms("add")}</button>` : "");
+  $("ceForm").innerHTML = `<div class="cegrid">
+      <label>이름<input class="in" data-f="name" maxlength="12" value="${esc(c.name || "")}"></label>
+      <label>이름표<input class="in" data-f="badge" maxlength="8" value="${esc(c.badge || "")}"></label>
+      ${sel("voice", "목소리", CVOICES, /Neural$/.test(c.voice || "") ? (/InJoon/.test(c.voice) ? "male" : /SunHi/.test(c.voice) ? "female" : "third") : c.voice || "female")}
+      ${sel("style", "말투", STYLES, c.style || "normal")}
+    </div>
+    <div class="cerow"><button class="btn" onclick="$('ceFile').click()">${ms("upload")}그림 올리기</button>${own ? `<button class="btn text" onclick="dropOwnArt()">기본 그림</button>` : ""}</div>
+    ${own ? "" : `<div class="cegrid">
+      ${sel("shape", "모양", SHAPES, c.shape || "blob")}
+      ${c.shape == "person" ? col("skin", "피부", "#f3c9a5") + col("jacket", "옷", "#1f2a44") + sel("hair", "머리", HAIRS, c.hair || "short") + col("hairColor", "머리 색", "#222222") : col("color", "몸 색", "#7cf5c4")}
+      ${col("color2", "포인트", "#ffd60a")}
+      ${sel("hat", "모자", HATS, c.hat)}
+    </div>
+    <div class="cerow">${chk("glasses", "안경")}${chk("tie", "넥타이")}${chk("antenna", "안테나")}</div>`}
+    <button class="btn text" style="color:var(--rd)" onclick="delChar()">${ms("delete")}삭제</button>`;
+  $("ceForm").querySelectorAll("[data-f]").forEach(el => el.oninput = () => { const k = el.dataset.f;
+    c[k] = el.type == "checkbox" ? el.checked : el.value; if (k == "hat" && !el.value) delete c.hat;
+    if (k == "shape") drawCharEd(); else { drawCePreview(); if (k == "name") $("ceTabs").querySelector(".cetab.on span").textContent = c.name; } });
+  drawCePreview(); }
+function drawCePreview() { const c = CE.cast[CE.cur];
+  $("cePrev").innerHTML = (c.file || c.img ? [["neutral", ""]] : EXPRS).map(([e, t]) => `<div class="cex">${charArt(c, e)}${t}</div>`).join("");
+  const tab = $("ceTabs").querySelector(".cetab.on"); if (tab && !(c.file || c.img)) tab.querySelector("svg")?.replaceWith(Object.assign(document.createElement("div"), { innerHTML: charSVG(c, "neutral", 0) }).firstChild); }
+function addChar() { const k = ["a", "b", "c"].find(x => !CE.cast[x]); if (!k) return;
+  CE.cast[k] = { name: "캐릭터 " + (Object.keys(CE.cast).length + 1), shape: "box", color: "#8fb7ff", voice: "male" }; CE.cur = k; drawCharEd(); }
+function delChar() { delete CE.cast[CE.cur]; CE.cur = Object.keys(CE.cast)[0]; if (!CE.cur) return saveCharEd(false); drawCharEd(); }
+function dropOwnArt() { const c = CE.cast[CE.cur]; delete c.file; delete c.img; c.shape ||= "blob"; drawCharEd(); }
+async function upload(f) { const r = await fetch(`/api/upload?id=${encodeURIComponent(P.id)}&name=${encodeURIComponent(f.name)}`, { method: "PUT", body: f }); const j = await r.json(); if (j.error) throw new Error(j.error); return j.name; }
+async function ownArtPicked(inp) { const f = inp.files[0]; inp.value = ""; if (!f) return;
+  if (!/\.(png|jpe?g|webp)$/i.test(f.name)) return toast("PNG · JPG · WEBP");
+  try { const name = await upload(f), c = CE.cast[CE.cur]; c.file = name; delete c.img; if (!(P.sources || []).includes(name)) (P.sources ||= []).push(name); drawCharEd(); } catch (e) { toast(e.message); } }
+async function saveCharEd(toProfile) { const cast = CE.cast;
+  for (const c of Object.values(cast)) if (!String(c.name || "").trim()) return toast("이름 없음");
+  try {
+    if (toProfile) { const pf = PROFILES.find(x => x.id == P.profile); if (!pf) return toast("프로필 없음");
+      if (Object.values(cast).some(c => c.file)) return toast("올린 그림은 프로필에 저장 불가");
+      pf.characters = JSON.parse(JSON.stringify(cast)); await api("/api/profile", pf); }
+    await api("/api/update", { id: P.id, cast });
+    P.cast = cast; (P.plan || []).forEach(x => { if (x.speaker && !cast[x.speaker]) x.speaker = null; (x.turns || []).forEach(t => { if (t.speaker && !cast[t.speaker]) t.speaker = null; }); });
+    closeCharEd(); render(); if ((P.plan || []).length) await saveStaging(); toast("저장됨");
+  } catch (e) { toast(e.message); } }
+
+// ── 작업 목록 ──
+async function refresh() { try { RUNS = (await api("/api/projects")).projects; } catch (e) { RUNS = []; toast("서버 꺼짐", 4000); } drawHome(); }
+async function load(id) { const j = await api("/api/project?id=" + encodeURIComponent(id)); P = j.project; render(); if (j.job?.state == "running") { showJob(j.job); poll(id); } else hideJob(); return j; }
+async function pick(id) { CUR = id || null; stopPoll(); hideJob(); if (id) { try { await load(id); localStorage.setItem("reel_cur", id); } catch (e) { P = null; CUR = null; render(); } } else { P = null; render(); } }
+async function openRun(id) { closeMenus(); await pick(id); if (P) go(landing(P)); }
+async function newProject() { closeMenus(); try { const j = await api("/api/new", {}); await refresh(); await pick(j.project.id); go("source"); setTimeout(() => $("linkIn").focus(), 80); } catch (e) { toast(e.message, 3500); } }
+async function renameRun(id) { closeMenus(); const r = RUNS.find(x => x.id == id); if (!r) return; const v = await ask({ title: "이름 바꾸기", input: r.name, ok: "저장" }); if (!v) return;
+  try { await api("/api/rename", { id, name: v }); } catch (e) { return toast(e.message); } await refresh(); if (CUR == id) { P.name = v; drawTop(); } }
+async function delRun(id) { closeMenus(); const r = RUNS.find(x => x.id == id); if (!r) return;
+  if (!await ask({ title: "삭제", msg: r.name, ok: "삭제", danger: true })) return;
+  try { await api("/api/delete", { id }); } catch (e) { return toast(e.message); } await refresh(); if (CUR == id) { await pick(null); go("home"); } toast("삭제됨"); }
+
+// ── 소재 입력 ──
+async function addLink() { const v = $("linkIn").value.trim(); if (!v || !P) return;
+  if (P.state != "new") return toast("분석이 끝난 작업");
+  if (!/^https?:\/\//.test(v) && !/^[a-zA-Z]:[\\/]/.test(v)) return toast("링크 또는 파일 경로");
+  P.links = [...(P.links || []), v]; $("linkIn").value = ""; await api("/api/update", { id: P.id, links: P.links }); await refresh(); render(); }
+async function removeLink(i) { P.links.splice(i, 1); await api("/api/update", { id: P.id, links: P.links }); await refresh(); render(); }
+let infoT; function saveInfo() { if (!P) return; clearTimeout(infoT);
+  infoT = setTimeout(() => { P.info = $("info").value; P.profile = $("profile").value; P.materials = $("materials").value.split("\n").map(s => s.trim()).filter(Boolean);
+    api("/api/update", { id: P.id, info: P.info, profile: P.profile, materials: P.materials }).catch(() => {}); }, 500); }
+async function addFiles(list) { if (!P || !list.length) return; let k = 0;
+  for (const f of list) { k++; showJob({ logs: [`업로드 ${k}/${list.length} · ${f.name}`] }); try { await upload(f); } catch (e) { toast(e.message, 3500); } }
+  await load(P.id); }
+const drop = $("drop");
+drop.addEventListener("click", () => $("fileIn").click());
+drop.addEventListener("keydown", e => { if (e.key == "Enter" || e.key == " ") { e.preventDefault(); $("fileIn").click(); } });
+$("fileIn").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = ""; });
+["dragenter", "dragover"].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => addFiles([...e.dataTransfer.files]));
+
+// ── 진행 ──
+function stopPoll() { clearInterval(POLL); POLL = null; }
+function showJob(job) { const L = job.logs || []; $("job").hidden = false; $("bar").hidden = false; $("jobText").textContent = L[L.length - 1] || "시작"; $("job").title = L.slice(-6).join("\n"); }
+function hideJob() { $("job").hidden = true; $("bar").hidden = true; }
+function poll(id) { stopPoll();
+  POLL = setInterval(async () => { let j; try { j = await api("/api/project?id=" + encodeURIComponent(id)); } catch (e) { return; }
+    const job = j.job || {}; if (CUR != id) return stopPoll(); if (job.state == "running") { if (P.state != j.project.state) { P.state = j.project.state; drawTop(); } return showJob(job); }
+    stopPoll(); hideJob(); await refresh(); await load(id);
+    if (job.state == "error") return toast(job.error, 8000);
+    go(job.step == "analyze" ? "plan" : "result"); toast(job.step == "analyze" ? "기획 완료" : "제작 완료", 3500);
+  }, 2000); }
+async function startMake() { if (!P) return;
+  if ($("linkIn").value.trim()) await addLink();
+  if (!(P.links || []).length) { $("linkIn").focus(); return toast("레퍼런스 없음"); }
+  if (!$("info").value.trim()) { $("info").focus(); return toast("사실 메모 없음"); }
+  try { await api("/api/analyze", { id: P.id, links: P.links, info: $("info").value }); } catch (e) { return toast(e.message, 4000); }
+  P.state = "analyzing"; drawTop(); showJob({ logs: ["분석 시작"] }); poll(P.id); }
+async function makeVideo() { if (!P || !(P.plan || []).length) return toast("기획 없음");
+  try { await api("/api/render", { id: P.id, lines: planLines() }); } catch (e) { return toast(e.message, 5000); }
+  P.state = "rendering"; drawTop(); showJob({ logs: ["제작 시작"] }); poll(P.id); }
+async function getCapcut() { closeMenus(); if (!P) return; try { const j = await api("/api/capcut", { id: P.id }); toast(j.message || "완료", 5000); } catch (e) { toast(e.message, 4000); } }
+
+// ── 관리: 프로필 ──
+function drawAdmin() {
+  if (!PF_CUR || !PROFILES.find(p => p.id == PF_CUR)) PF_CUR = PROFILES[0]?.id || null;
+  $("pfTable").innerHTML = PROFILES.length ? `<tr><th>이름</th><th>분야</th><th></th></tr>` + PROFILES.map(p => `<tr class="click${p.id == PF_CUR ? " sel" : ""}" onclick="PF_CUR='${esc(p.id)}';drawAdmin()"><td>${esc(p.name)}</td><td>${esc(p.field || "")}</td><td class="num"><span class="chips" style="justify-content:flex-end">${Object.values(p.theme || {}).slice(0, 5).map(c => `<i style="width:14px;height:14px;border-radius:50%;background:${esc(c)};border:1px solid var(--bd)"></i>`).join("")}</span></td></tr>`).join("") : '<tr><td class="empty">없음</td></tr>';
+  const p = PROFILES.find(x => x.id == PF_CUR); $("pfTitle").textContent = p ? p.name : "—"; if (!p) return $("pfForm").innerHTML = "";
+  const th = p.theme || {}, T = [["bg", "배경"], ["ink", "글자"], ["accent", "강조"], ["alert", "경고"], ["good", "상승"]];
+  $("pfForm").innerHTML = `<label>이름<input class="in" data-p="name" value="${esc(p.name || "")}"></label><label>분야<input class="in" data-p="field" value="${esc(p.field || "")}"></label>
+    <label>말투<textarea class="in" data-p="tone" rows="2">${esc(p.tone || "")}</textarea></label><label>규칙<textarea class="in" data-p="rules" rows="5">${esc((p.rules || []).join("\n"))}</textarea></label>
+    <label>하단 문구<input class="in" data-p="disclaimer" value="${esc(p.disclaimer || "")}"></label>
+    <div class="cegrid" style="grid-template-columns:repeat(5,1fr);margin:0">${T.map(([k, t]) => `<label>${t}<input type="color" data-t="${k}" value="${esc(th[k] || "#000000")}"></label>`).join("")}</div>`;
+}
+async function saveProfile() { const p = PROFILES.find(x => x.id == PF_CUR); if (!p) return;
+  document.querySelectorAll("#pfForm [data-p]").forEach(el => p[el.dataset.p] = el.dataset.p == "rules" ? el.value.split("\n").map(s => s.trim()).filter(Boolean) : el.value.trim());
+  p.theme = p.theme || {}; document.querySelectorAll("#pfForm [data-t]").forEach(el => p.theme[el.dataset.t] = el.value);
+  try { await api("/api/profile", p); drawAdmin(); if (P) render(); toast("저장됨"); } catch (e) { toast(e.message); } }
+async function newProfile() { const name = await ask({ title: "프로필 추가", input: "", ok: "추가" }); if (!name) return;
+  const p = { id: "pf" + Date.now().toString(36), name, field: "", tone: "", rules: [], disclaimer: "", theme: { bg: "#0b0d12", ink: "#ffffff", accent: "#ffd60a", alert: "#e5343d", good: "#6ea800" } };
+  try { await api("/api/profile", p); PROFILES.push(p); PF_CUR = p.id; drawAdmin(); if (P) render(); } catch (e) { toast(e.message); } }
+
+(async () => { try { PROFILES = (await api("/api/profiles")).profiles; } catch (e) {}
+  await refresh(); drawAdmin(); let cur = null; try { cur = localStorage.getItem("reel_cur"); } catch (e) {}
+  await pick(RUNS.find(r => r.id == cur)?.id || null); route(); })();

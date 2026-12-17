@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <!-- 기본 캐릭터 B: 대답하는 쪽. 내 캐릭터 그림(PNG)으로 바꿔 쓰면 된다 -->
+  <path d="M120 24 v26" stroke="#fff" stroke-width="8" stroke-linecap="round"/><circle cx="120" cy="20" r="12" fill="#7cf5c4" stroke="#fff" stroke-width="6"/>
+  <ellipse cx="120" cy="134" rx="88" ry="84" fill="#7cf5c4" stroke="#fff" stroke-width="8"/>
+  <circle cx="90" cy="120" r="24" fill="#fff"/><circle cx="150" cy="120" r="24" fill="#fff"/>
+  <circle cx="86" cy="126" r="10" fill="#111"/><circle cx="146" cy="126" r="10" fill="#111"/>
+  <path d="M66 92 Q88 78 108 90" stroke="#111" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M132 90 Q152 78 174 92" stroke="#111" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M98 176 Q120 162 142 176" stroke="#111" stroke-width="8" fill="none" stroke-linecap="round"/>
+</svg>

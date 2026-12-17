@@ -1,0 +1,174 @@
+// 제작하기: 대본 → AI 음성 → 장면 캡처 → MP4 → 숫자 비교 → 셀프 피드백
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { askJSON } from "./ai.mjs";
+import { refTable } from "./analyze.mjs";
+import { duration, frames, lufs } from "./media.mjs";
+import { must, readJ, writeJ, pad } from "./util.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const { chromium } = createRequire(import.meta.url)("playwright-core");   // 상위 폴더(benchmarketing)의 node_modules 사용
+const FPS = 30, W = 1080, H = 1920, GAP = 0.3, TURN_GAP = 0.16;
+// 표시용 태그를 지운 읽을 글. 강조 표시는 그냥 떼고(띄어쓰기를 만들지 않음), 줄바꿈만 띄어쓰기로 바꾼다
+const plain = s => String(s).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/○+/g, " ").replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").trim();
+// 한 줄을 문장으로 나눈다(화면의 문장별 화자 선택과 같은 규칙)
+const sentences = s => plain(s).split(/(?<=[.?!])\s+/).filter(Boolean);
+// 말투: 캐릭터의 기본 말투 + 표정에 따른 변화 → edge-tts 의 속도·높낮이·세기
+const STYLES = { normal: [0, 0], bright: [4, 22], calm: [-6, -14], cute: [6, 40], heavy: [-4, -26] };       // [속도 %, 높낮이 Hz]
+const MOODS = { neutral: [0, 0, 0], angry: [8, 14, 18], worried: [-6, -8, -8], happy: [4, 18, 6], surprised: [6, 30, 10], smug: [-4, -6, 0] };   // [속도, 높낮이, 세기]
+const sign = (n, u) => (n >= 0 ? "+" : "") + Math.round(n) + u;
+function delivery(c, expr, baseRate) { const st = STYLES[c?.style] || STYLES.normal, m = MOODS[expr] || MOODS.neutral;
+  return { rate: sign((parseInt(baseRate) || 0) + st[0] + m[0], "%"), pitch: sign(st[1] + m[1], "Hz"), volume: sign(m[2], "%") }; }
+const countChars = s => plain(s).replace(/[\s.,!?"'“”‘’·…~\-]/g, "").length;
+const KEY_SCENES = new Set(["number", "compare"]);
+const VOICES = { male: "ko-KR-InJoonNeural", female: "ko-KR-SunHiNeural", third: "ko-KR-HyunsuMultilingualNeural" };
+const fileUrl = f => pathToFileURL(f).href;
+
+// 등장 캐릭터: 기획안이 정한 출연진(cast)이 있으면 그것, 없으면 프로필의 기본 캐릭터
+function castOf(P, profile, dir) {
+  const src = P.cast || {}, out = {}, used = new Set();   // 캐릭터는 기획에서 정했을 때만 나온다
+  for (const [k, c] of Object.entries(src).slice(0, 3)) {
+    let voice = /Neural$/.test(c.voice || "") ? c.voice : VOICES[c.voice] || VOICES.female;
+    if (used.has(voice)) voice = Object.values(VOICES).find(v => !used.has(v)) || voice;   // 목소리가 겹치지 않게
+    used.add(voice);
+    out[k] = { ...c, voice, url: c.file ? fileUrl(path.join(dir, "src", path.basename(c.file))) : c.img ? fileUrl(path.join(here, "..", "profiles", c.img)) : undefined };
+  }
+  return out;
+}
+// 문장에 넣은 사진·영상 준비: 사진은 그대로, 영상은 그 장면 길이만큼 프레임으로 풀어 둔다
+async function prepMedia(m, i, s, dir, out) {
+  if (!m?.file) return null;
+  const f = path.join(dir, "src", path.basename(m.file));
+  const base = { place: m.place || "bg", motion: m.motion || "zoomin" };
+  if (/\.(jpe?g|png|webp|gif|svg)$/i.test(f)) return { ...base, type: "image", url: fileUrl(f) };
+  const d = path.join(out, "_media", String(i)); mkdirSync(d, { recursive: true });
+  await must("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(m.from || 0), "-i", f, "-t", (s.end - s.start + 0.2).toFixed(2), "-vf", `fps=${FPS},scale=1080:-2`, "-q:v", "3", path.join(d, "%05d.jpg")], { timeout: 300000 });
+  const { readdirSync } = await import("node:fs"); const n = readdirSync(d).length;
+  if (!n) throw new Error(`영상에서 장면을 뽑지 못했어요: ${m.file}`);
+  return { ...base, type: "video", dir: fileUrl(d), n, fps: FPS };
+}
+
+export async function produce(dir, profile, log) {
+  const pf = path.join(dir, "project.json"), P = readJ(pf), out = path.join(dir, "out");
+  if (P.plan.some(p => /○○/.test(p.line))) throw new Error("대본에 ○○(확인 안 된 내용)가 남아 있어요. 수정하기로 채우거나 지운 뒤 다시 눌러 주세요.");
+  // 이전 결과 지우기. 화면에서 재생 중인 영상은 잠겨 있을 수 있어 못 지운 파일은 그대로 두고 새 이름으로 만든다
+  try { rmSync(out, { recursive: true, force: true, maxRetries: 3 }); } catch { }
+  mkdirSync(path.join(out, "tts"), { recursive: true });
+
+  // 1) AI 음성
+  log("AI 음성 만드는 중…");
+  const lines = P.plan.map(p => plain(p.line)), cast = castOf(P, profile, dir);
+  const speakerOf = p => cast[p.speaker] ? p.speaker : null;
+  // 읽을 단위 = 문장. 문장마다 화자·표정이 다를 수 있다(묻는 말과 답하는 말을 다른 목소리로)
+  const units = [], baseRate = profile?.rate || "+10%";
+  P.plan.forEach((p, i) => sentences(p.line).forEach((text, k) => { const tn = p.turns?.[k] || {}, sp = speakerOf({ speaker: tn.speaker ?? p.speaker }), expr = tn.expr || p.expr || "neutral";
+    units.push({ line: i, text, speaker: sp, expr, voice: cast[sp]?.voice || profile?.voice, ...delivery(cast[sp], sp ? expr : "neutral", baseRate) }); }));
+  writeFileSync(path.join(out, "lines.json"), JSON.stringify(units));
+  await must("python", [path.join(here, "tts.py"), path.join(out, "lines.json"), path.join(out, "tts"), profile?.voice || "ko-KR-SunHiNeural", profile?.rate || "+12%"], { timeout: 300000 });
+  const tim = readJ(path.join(out, "tts", "timings.json"), []);
+  let t = 0.25; const scenes = [];
+  for (let i = 0; i < lines.length; i++) {
+    const start = +(i ? t - GAP / 2 : 0).toFixed(2), t0 = t, words = [], turns = [];
+    for (let u = 0; u < units.length; u++) { if (units[u].line != i) continue; const U = units[u];
+      const d = await duration(path.join(out, "tts", `line_${pad(u)}.mp3`));
+      let ws = (tim[u] || []).map(w => ({ w: w.w, s: +(t + w.s).toFixed(2), e: +(t + w.e).toFixed(2) }));
+      if (!ws.length) { const sp = U.text.split(" "); ws = sp.map((w, k) => ({ w, s: +(t + d * k / sp.length).toFixed(2), e: +(t + d * (k + 1) / sp.length).toFixed(2) })); }
+      words.push(...ws); U.at = t; turns.push({ s: +t.toFixed(2), e: +(t + d + TURN_GAP).toFixed(2), speaker: U.speaker, expr: U.expr });
+      t += d + TURN_GAP; }
+    t += GAP - TURN_GAP;
+    scenes.push({ scene: P.plan[i].scene || "quote", data: P.plan[i].data || { big: lines[i] }, speaker: turns[0]?.speaker || null, expr: turns[0]?.expr || "neutral", turns, react: P.plan[i].react || {}, start, speak: [t0, t - GAP], words });
+  }
+  const dur = +(t + 0.6).toFixed(2);
+  scenes.forEach((s, i) => s.end = scenes[i + 1]?.start ?? dur);
+  // 음성 이어 붙이기(문장 사이 간격 포함)
+  const ins = units.flatMap((_, i) => ["-i", path.join(out, "tts", `line_${pad(i)}.mp3`)]);
+  const fc = units.map((U, i) => `[${i}:a]adelay=${Math.round(U.at * 1000)}:all=1[a${i}]`).join(";") + ";" + units.map((_, i) => `[a${i}]`).join("") + `amix=inputs=${units.length}:normalize=0,apad=whole_dur=${dur}[m]`;
+  await must("ffmpeg", ["-y", "-loglevel", "error", ...ins, "-filter_complex", fc, "-map", "[m]", "-t", String(dur), "-ar", "48000", path.join(out, "voice.wav")]);
+
+  // 넣은 사진·영상 준비
+  for (let i = 0; i < scenes.length; i++) if (P.plan[i].media?.file) { log(`넣은 자료 준비하는 중… ${P.plan[i].media.file}`); scenes[i].media = await prepMedia(P.plan[i].media, i, scenes[i], dir, out); }
+
+  // 2) 장면 캡처
+  log(`장면 그리는 중… (${Math.round(dur)}초 · ${scenes.length}장면)`);
+  const data = { who: profile?.handle || profile?.name || "", disclaimer: profile?.disclaimer || "", theme: profile?.theme, dur, scenes, chars: cast };
+  const fdir = path.join(out, "_frames"); mkdirSync(fdir, { recursive: true });
+  const browser = await chromium.launch({ channel: "msedge" });
+  try {
+    const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+    await page.goto(pathToFileURL(path.join(here, "scene", "scene.html")).href);
+    await page.evaluate(() => document.fonts.ready);
+    const shot = async (tt, f) => { await page.evaluate(x => window.seek(x), tt); await page.screenshot({ path: f, clip: { x: 0, y: 0, width: W, height: H }, type: "jpeg", quality: 92 }); };
+    if (P.cover) { await page.evaluate(d => window.setup(d), { ...data, cover: true, dur: 1, scenes: [{ scene: "hook", start: 0, end: 1, data: { label: P.cover.band, big: P.cover.l1, sub: P.cover.l2 }, words: [] }] });
+      await shot(0.5, path.join(out, "cover.jpg")); P.coverFile = `/work/${P.id}/out/cover.jpg`; }
+    await page.evaluate(d => window.setup(d), data);
+    const n = Math.round(dur * FPS);
+    for (let i = 0; i < n; i++) { await shot(i / FPS, path.join(fdir, `f${String(i).padStart(5, "0")}.jpg`)); if (i % 150 == 149) log(`장면 그리는 중… ${Math.round(i / n * 100)}%`); }
+  } finally { await browser.close(); }
+
+  // 3) 합치기 + 음량 -14 LUFS
+  log("영상으로 합치는 중…");
+  const mp4name = `result_${Date.now().toString(36)}.mp4`, mp4 = path.join(out, mp4name);
+  await must("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(fdir, "f%05d.jpg"), "-i", path.join(out, "voice.wav"),
+    "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", mp4], { timeout: 600000 });
+  rmSync(fdir, { recursive: true, force: true }); rmSync(path.join(out, "_media"), { recursive: true, force: true });
+  const cuts = scenes.map(s => s.start);
+  await frames(mp4, cuts, dur, path.join(out, "frames"));
+  // 자막 파일도 같이
+  const ts = x => { const ms = Math.round(x * 1000); return `${pad(Math.floor(ms / 3600000))}:${pad(Math.floor(ms / 60000) % 60)}:${pad(Math.floor(ms / 1000) % 60)},${String(ms % 1000).padStart(3, "0")}`; };
+  writeFileSync(path.join(out, "subtitles.srt"), scenes.map((s, i) => `${i + 1}\n${ts(s.speak[0])} --> ${ts(s.speak[1])}\n${lines[i]}\n`).join("\n"));
+
+  // 4) 숫자 비교
+  log("숫자 비교하는 중…");
+  const chars = lines.reduce((a, l) => a + countChars(l), 0), spoken = scenes.reduce((a, s) => a + s.speak[1] - s.speak[0], 0);
+  const firstKey = scenes.find(s => KEY_SCENES.has(s.scene)), keyDur = scenes.filter(s => KEY_SCENES.has(s.scene)).reduce((a, s) => a + s.end - s.start, 0);
+  const M = { dur, ncuts: scenes.length, avgCut: +(dur / scenes.length).toFixed(2), chars, cps: +(chars / spoken).toFixed(1), lufs: await lufs(mp4), firstKey: firstKey ? firstKey.start : null, keyShare: Math.round(keyDur / dur * 100) };
+  const refs = Object.keys(P.vids).filter(k => P.vids[k].role == "ref");
+  for (const k of refs) { const V = P.vids[k], st = P.ref_an[k].scene_types || [], isKey = s => s && (s == P.keyScene || s.includes(P.keyScene) || P.keyScene.includes(s));
+    const idx = st.findIndex(isKey); let kd = 0; st.forEach((s, i) => { if (isKey(s)) kd += (V.cuts[i + 1] ?? V.dur) - V.cuts[i]; });
+    Object.assign(P.metrics[k], { firstKey: idx >= 0 ? V.cuts[idx] : null, keyShare: st.length ? Math.round(kd / V.dur * 100) : null }); }
+  P.metrics.o = M;
+  const R = P.metrics[refs[0]], f = (v, u, d = 1) => v == null ? "—" : (+v).toFixed(d) + u;
+  const flag = (v, r, tol, lowBad = false) => v == null || r == null ? null : Math.abs(v - r) <= tol * Math.abs(r || 1) ? "good" : (lowBad ? v < r : true) ? "warn" : null;
+  const row = (name, get, u, d, tol, lowBad) => [name, ...refs.map(k => f(get(P.metrics[k]), u, d)), (() => { const v = get(M), fl = tol ? flag(v, get(R), tol, lowBad) : null; return fl ? [f(v, u, d), fl] : f(v, u, d); })()];
+  P.stats = { cols: [...refs.map(k => P.vids[k].badge), "완성 릴스"], rows: [
+    row("길이", m => m.dur, "초", 1, 0.25), row("평균 컷 길이", m => m.avgCut, "초", 2, 0.3), row("말 속도", m => m.cps, "자/초", 1, 0.15),
+    row("대본 글자 수", m => m.chars, "자", 0), row(`첫 ${P.keyScene}`, m => m.firstKey, "초", 1), row(`${P.keyScene} 비중`, m => m.keyShare, "%", 0, 0.3, true),
+    ["평균 음량", ...refs.map(k => f(P.metrics[k].lufs, " LUFS")), M.lufs != null && Math.abs(M.lufs + 14) <= 1.5 ? [f(M.lufs, " LUFS"), "good"] : [f(M.lufs, " LUFS"), "warn"]] ] };
+  P.vids.o = { role: "out", badge: "완성 릴스", who: profile?.name || "우리 릴스", src: `/work/${P.id}/out/${mp4name}`, frames: `/work/${P.id}/out/frames`, dur, cuts };
+  P.timeline = scenes.map((s, i) => ({ start: s.start, end: s.end, scene: s.scene, line: lines[i] }));
+  P.pairs.forEach((p, i) => { p[3][0] = `${scenes[i].start.toFixed(1)}–${scenes[i].end.toFixed(1)}s`; p[3][2] = [i + 1]; });
+  P.state = "done"; P.fb = null; writeJ(pf, P);
+
+  // 5) 셀프 피드백
+  log("셀프 피드백 쓰는 중…");
+  const j = await askJSON({ dir, name: "feedback", log, check: x => !Array.isArray(x.fb) || x.fb.length < 3 ? "fb 항목이 3개 이상이어야 함" : x.fb.some(b => !["ok", "mid", "no"].includes(b.grade)) ? "grade는 ok|mid|no" : null,
+    prompt: `완성한 릴스를 레퍼런스와 비교해 셀프 피드백을 씁니다. 급한 순서(no → mid → ok)로 6~9개.
+
+## 레퍼런스
+${refTable(P)}
+
+## 완성 릴스 (${dur}초 · ${scenes.length}장면)
+${scenes.map((s, i) => `#${i + 1} ${s.start.toFixed(1)}s [${s.scene}${s.speaker ? " · " + (cast[s.speaker].name || s.speaker) : ""}${s.media ? " · " + s.media.type + " " + s.media.place : ""}] ${lines[i]}`).join("\n")}
+
+## 숫자 비교
+${P.stats.rows.map(r => r.map(c => Array.isArray(c) ? c[0] : c).join(" | ")).join("\n")}  (열: 항목 | ${P.stats.cols.join(" | ")})
+
+## 확인이 필요하다고 표시된 것
+${(P.unverified || []).join("\n") || "(없음)"}
+
+## 내 계정 규칙
+${(profile?.rules || []).join(" / ") || "(없음)"}
+
+## 출력 형식
+{"fb":[{"grade":"no|mid|ok","title":"한 줄 제목","ref":{"v":"${refs[0]}","text":"레퍼런스는 어떻게 했는지","cuts":[1]},"out":{"text":"완성 릴스는 어떤지","cuts":[1]},"fix":"고칠 것(ok면 '그대로 두세요' + 이유)"}],
+ "note":"올리기 전에 꼭 확인할 사실 한두 문장",
+ "final":{"meta":"약 n자 · 예상 길이 · 무엇을 줄였는지","lines":["레퍼런스 리듬에 맞춘 수정 대본 문장", "…"]}}
+사실 메모에 없는 내용은 수정 대본에도 넣지 않습니다. 사실 메모: ${P.info}` });
+  const P2 = readJ(pf);
+  P2.fb = j.fb.map(b => [b.grade, b.title, [b.ref?.v || refs[0], b.ref?.text || "—", b.ref?.cuts || []], ["o", b.out?.text || "—", b.out?.cuts || []], b.fix || ""]);
+  P2.score = ["ok", "mid", "no"].map(g => j.fb.filter(b => b.grade == g).length);
+  P2.note = j.note || ""; P2.final = j.final || null;
+  writeJ(pf, P2);
+}

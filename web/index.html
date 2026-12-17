@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reel Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Roboto+Mono&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=block">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#home"><span id="logo"></span><span id="bname"></span></a>
+  <div class="picker" id="picker">
+    <button class="pk" id="pkBtn" onclick="togglePicker()"><span class="pkp">모든 작업</span><span translate="no" class="notranslate ms sm">chevron_right</span><b id="pkName">—</b><span translate="no" class="notranslate ms sm">arrow_drop_down</span></button>
+    <div class="menu pkmenu" id="pkMenu" hidden>
+      <div class="pksearch"><span translate="no" class="notranslate ms">search</span><input id="pkQ" placeholder="검색" oninput="drawPicker()" onkeydown="pickerKey(event)"></div>
+      <div id="pkList"></div>
+      <button class="mi new" onclick="newProject()"><span translate="no" class="notranslate ms">add</span>새 작업</button>
+    </div>
+  </div>
+  <div class="grow"></div>
+  <div class="job" id="job" hidden><span id="jobText"></span></div>
+  <span class="chip" id="stChip" hidden></span>
+  <div class="more">
+    <button class="ib" id="moreBtn" title="더보기" onclick="toggleMore()"><span translate="no" class="notranslate ms">more_vert</span></button>
+    <div class="menu right" id="moreMenu" hidden>
+      <button class="mi" onclick="renameRun(CUR)"><span translate="no" class="notranslate ms">edit</span>이름 바꾸기</button>
+      <button class="mi" onclick="getCapcut()"><span translate="no" class="notranslate ms">movie_edit</span>캡컷 내보내기</button>
+      <button class="mi red" onclick="delRun(CUR)"><span translate="no" class="notranslate ms">delete</span>삭제</button>
+    </div>
+  </div>
+  <div class="bar" id="bar" hidden><i></i></div>
+</header>
+
+<nav id="nav">
+  <a href="#home" data-r="home"><span translate="no" class="notranslate ms">home</span><em>홈</em></a>
+  <a href="#source" data-r="source"><span translate="no" class="notranslate ms">add_link</span><em>소재</em></a>
+  <a href="#plan" data-r="plan"><span translate="no" class="notranslate ms">article</span><em>기획</em></a>
+  <a href="#result" data-r="result"><span translate="no" class="notranslate ms">smart_display</span><em>결과</em></a>
+  <a href="#report" data-r="report"><span translate="no" class="notranslate ms">bar_chart</span><em>보고서</em></a>
+  <a href="#publish" data-r="publish"><span translate="no" class="notranslate ms">campaign</span><em>게시</em></a>
+  <span class="sp"></span>
+  <a href="#admin" data-r="admin"><span translate="no" class="notranslate ms">settings</span><em>관리</em></a>
+</nav>
+
+<main id="main">
+  <!-- 홈 -->
+  <section class="page" id="p-home">
+    <div class="ph"><h1>홈</h1><div class="grow"></div><button class="btn fill" onclick="newProject()"><span translate="no" class="notranslate ms">add</span>새 작업</button></div>
+    <div class="cards" id="homeCards"></div>
+    <div class="card"><div class="ch"><h2>작업</h2><div class="grow"></div><div class="chips" id="homeFilter"></div></div>
+      <table class="tb" id="homeTable"></table></div>
+  </section>
+
+  <!-- 소재 -->
+  <section class="page" id="p-source">
+    <div class="ph"><h1>소재</h1><div class="grow"></div><button class="btn fill" id="planBtn" onclick="startMake()"><span translate="no" class="notranslate ms">auto_awesome</span>기획</button></div>
+    <div class="grid2">
+      <div class="card"><div class="ch"><h2>레퍼런스</h2></div>
+        <div class="cb">
+          <div class="row"><input class="in" id="linkIn" placeholder="https://www.instagram.com/reel/…" onkeydown="if(event.key=='Enter')addLink()"><button class="btn" onclick="addLink()"><span translate="no" class="notranslate ms">add</span>추가</button></div>
+          <div id="refList"></div>
+        </div></div>
+      <div class="card"><div class="ch"><h2>소재</h2></div>
+        <div class="cb form">
+          <label>프로필<select class="in" id="profile" onchange="saveInfo()"></select></label>
+          <label>사실 메모<textarea class="in" id="info" rows="6" oninput="saveInfo()"></textarea></label>
+          <label>링크<textarea class="in" id="materials" rows="2" placeholder="https://…" oninput="saveInfo()"></textarea></label>
+          <label>파일</label>
+          <div class="drop" id="drop" tabindex="0"><span translate="no" class="notranslate ms">upload</span><span>이미지 · 영상</span></div>
+          <input type="file" id="fileIn" multiple hidden>
+          <div class="chips" id="srcs"></div>
+        </div></div>
+    </div>
+  </section>
+
+  <!-- 기획 -->
+  <section class="page" id="p-plan">
+    <div class="ph"><h1>기획</h1><div class="grow"></div>
+      <button class="btn" id="editBtn" onclick="editPlan()"><span translate="no" class="notranslate ms">edit</span>수정</button>
+      <button class="btn fill" onclick="makeVideo()"><span translate="no" class="notranslate ms">movie</span>제작</button></div>
+    <div class="tabs" id="planTabs">
+      <button data-t="script" class="on">대본</button><button data-t="f10">공식</button><button data-t="pairs">대조</button>
+    </div>
+    <div data-tab="script">
+      <div id="unv"></div>
+      <div id="hook"></div>
+      <div class="card"><div class="ch"><h2>캐릭터</h2><div id="cast" class="castrow"></div><div class="grow"></div><button class="btn text" onclick="openCharEd()"><span translate="no" class="notranslate ms">face</span>편집</button></div></div>
+      <div class="card"><table class="tb plan" id="plan"></table></div>
+    </div>
+    <div data-tab="f10" hidden><div class="card"><table class="tb" id="f10"></table></div></div>
+    <div data-tab="pairs" hidden><div id="formula"></div><div class="card"><table class="tb" id="pairs"></table></div></div>
+  </section>
+
+  <!-- 결과 -->
+  <section class="page" id="p-result">
+    <div class="ph"><h1>결과</h1><div class="grow"></div><a class="btn" id="dlBtn" hidden download><span translate="no" class="notranslate ms">download</span>MP4</a></div>
+    <div class="vids" id="result"></div>
+    <div class="card" id="tlCard" hidden><div class="ch"><h2>컷</h2></div><div class="cb" id="timeline"></div></div>
+  </section>
+
+  <!-- 보고서 -->
+  <section class="page" id="p-report">
+    <div class="ph"><h1>보고서</h1><div class="grow"></div><div class="score" id="score"></div></div>
+    <div id="note"></div>
+    <div class="scards" id="statBox"></div>
+    <div class="card"><div class="ch"><h2>피드백</h2><div class="grow"></div><div class="chips" id="fbFilter"></div></div>
+      <div id="fbList"></div></div>
+    <div class="card"><div class="ch"><h2>수정 대본</h2><small id="finalMeta"></small><div class="grow"></div><button class="ib" title="복사" onclick="copyText('finalScript')"><span translate="no" class="notranslate ms">content_copy</span></button></div>
+      <div class="cb script" id="finalScript"></div></div>
+  </section>
+
+  <!-- 게시 -->
+  <section class="page" id="p-publish">
+    <div class="ph"><h1>게시</h1></div>
+    <div class="grid2" id="kitBox"></div>
+  </section>
+
+  <!-- 관리 -->
+  <section class="page" id="p-admin">
+    <div class="ph"><h1>관리</h1></div>
+    <div class="grid2">
+      <div class="card"><div class="ch"><h2>프로필</h2><div class="grow"></div><button class="btn text" onclick="newProfile()"><span translate="no" class="notranslate ms">add</span>추가</button></div>
+        <table class="tb" id="pfTable"></table></div>
+      <div class="card"><div class="ch"><h2 id="pfTitle">—</h2><div class="grow"></div><button class="btn fill" onclick="saveProfile()">저장</button></div>
+        <div class="cb form" id="pfForm"></div></div>
+    </div>
+  </section>
+</main>
+
+<!-- 캐릭터 편집 -->
+<div class="scrim" id="charEd" hidden><div class="dlg wide">
+  <div class="dh"><h2>캐릭터</h2><div class="grow"></div><button class="ib" onclick="closeCharEd()"><span translate="no" class="notranslate ms">close</span></button></div>
+  <div id="ceTabs"></div>
+  <div class="cebody"><div id="ceForm"></div><div id="cePrev"></div></div>
+  <input type="file" id="ceFile" accept=".png,.jpg,.jpeg,.webp" hidden onchange="ownArtPicked(this)">
+  <div class="df"><button class="btn text" onclick="saveCharEd(true)">프로필 기본값으로 저장</button><div class="grow"></div><button class="btn text" onclick="closeCharEd()">취소</button><button class="btn fill" onclick="saveCharEd(false)">저장</button></div>
+</div></div>
+
+<!-- 확인 창 -->
+<div class="scrim" id="modal" hidden><div class="dlg">
+  <div class="dh"><h2 id="mTitle"></h2></div>
+  <p id="mMsg"></p><input class="in" id="mInput">
+  <div class="df"><div class="grow"></div><button class="btn text" id="mNo">취소</button><button class="btn fill" id="mOk">확인</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script src="brand.js"></script>
+<script src="chars.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

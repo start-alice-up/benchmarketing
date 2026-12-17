@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* 장면 템플릿: window.setup(data) 후 await window.seek(t)로 그 시각의 화면을 그린다. 타이머·CSS 애니메이션 없음.
+   층: 배경 미디어 → 어둡게 → 카드(글자·숫자·삽입 미디어) → 캐릭터 → 자막 */
+html,body{margin:0;background:#000}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Pretendard","Malgun Gothic",sans-serif}
+#bg{position:absolute;inset:0;overflow:hidden}#bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%}
+#dim{position:absolute;inset:0;background:radial-gradient(900px 700px at 50% 30%,#ffffff14,transparent 70%)}
+#dim.on{background:linear-gradient(#000a,#0006 30%,#000c 62%,#000e)}#dim.full{background:linear-gradient(transparent 55%,#000c 68%,#000e)}
+#top{position:absolute;left:70px;right:70px;top:150px;display:flex;justify-content:space-between;font-size:30px;font-weight:700;opacity:.8}
+#bar{position:absolute;left:70px;right:70px;top:205px;height:6px;background:#ffffff22;border-radius:3px}#bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.sc{position:absolute;left:70px;right:70px;top:290px;height:860px;display:flex;flex-direction:column;justify-content:center;gap:30px}
+#stage.chars .sc{height:540px;gap:20px}#stage.chars .row{padding:16px 28px}#stage.chars .row b{font-size:60px}#stage.chars .src{display:none}#stage.chars .pill{font-size:64px;margin-top:-10px}
+.band{align-self:flex-start;background:var(--accent);color:#111;font-weight:900;font-size:46px;padding:10px 26px;transform:rotate(-2deg)}
+.band.alert{background:var(--alert);color:#fff}
+.big{font-size:124px;font-weight:900;line-height:1.12;letter-spacing:-2px;word-break:keep-all;text-shadow:0 4px 20px #0008}
+#stage.chars .big{font-size:104px}
+.big.acc{color:var(--accent)}.sub{font-size:60px;font-weight:800;line-height:1.25;word-break:keep-all;text-shadow:0 4px 20px #0008}
+.row{background:#0b0d12cc;border:2px solid #ffffff22;border-radius:26px;padding:24px 32px}
+.row small{display:block;font-size:34px;opacity:.75;margin-bottom:8px}.row b{font-size:70px;font-weight:900}
+.fill{height:22px;border-radius:11px;background:var(--good);margin-top:14px}.row.old .fill{background:#ffffff66}
+.pill{align-self:flex-end;background:var(--alert);color:#fff;font-size:76px;font-weight:900;padding:8px 30px;border-radius:18px;transform:rotate(3deg)}
+.li{display:flex;gap:24px;align-items:center;background:#0b0d12cc;border-radius:24px;padding:24px 30px;font-size:52px;font-weight:800}
+.li i{flex:none;font-style:normal;background:var(--accent);color:#111;border-radius:14px;padding:4px 18px;font-size:40px}
+.ins{flex:1;min-height:0;border-radius:28px;overflow:hidden;border:3px solid #ffffff33;position:relative;background:#000}
+.ins img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#chars{position:absolute;left:70px;right:70px;top:840px;height:345px;display:none}
+#stage.chars #chars{display:block}
+.ch{position:absolute;bottom:0;width:300px;text-align:center;transform-origin:50% 100%}
+.ch.a{left:40px}.ch.b{right:40px}.ch.c{left:320px}.ch .art{width:290px;height:319px;margin:0 auto;filter:drop-shadow(0 8px 14px #0009)}.ch .art img,.ch .art svg{width:100%;height:100%;object-fit:contain;display:block}
+#stage.three .ch{width:270px}#stage.three .ch .art{width:262px;height:288px}#stage.three .ch.a{left:0}#stage.three .ch.b{right:0}#stage.three .ch.c{left:335px}
+.ch span{display:inline-block;margin-top:4px;background:#fff;color:#111;font-size:26px;font-weight:800;border-radius:999px;padding:2px 16px}
+#cap{position:absolute;left:60px;right:60px;top:1195px;text-align:center;font-size:66px;font-weight:900;line-height:1.3;text-shadow:0 4px 18px #000,0 0 6px #000;word-break:keep-all}
+#cap em{font-style:normal;color:var(--accent)}
+#foot{position:absolute;left:70px;right:70px;top:1400px;text-align:center;font-size:28px;opacity:.6}
+</style></head>
+<body><div id="stage"><div id="bg"><img id="bgi" alt=""></div><div id="dim"></div>
+<div id="top"><span id="who"></span><span id="pg"></span></div><div id="bar"><i id="prog"></i></div><div id="scs"></div>
+<div id="chars"></div><div id="cap"></div><div id="foot"></div></div>
+<script src="chars.js"></script>
+<script>
+let D = null;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const num = s => parseFloat(String(s).replace(/[^\d.]/g, "")) || 0;
+const $ = id => document.getElementById(id);
+
+function build(s) {
+  const d = s.data || {}, it = d.items || [], m = s.media;
+  if (m && m.place == "full") return "";                                  // 미디어가 화면 전체 — 자막만
+  const band = d.label ? `<div class="band${s.scene == "number" ? " alert" : ""}" data-a="0">${esc(d.label)}</div>` : "";
+  const ins = m && m.place == "card" ? `<div class="ins" data-a="0.1"><img class="mi" alt=""></div>` : "";
+  if (s.scene == "compare" && it.length >= 2 && !ins) { const mx = Math.max(...it.map(x => num(x[1]))) || 1;
+    return band + it.slice(0, 2).map((x, k) => `<div class="row${k == 0 ? " old" : ""}" data-a="${0.25 + k * 0.5}"><small>${esc(x[0])}</small><b>${esc(x[1])}</b><div class="fill" data-w="${num(x[1]) / mx}" data-a="${0.4 + k * 0.5}"></div></div>`).join("")
+      + (d.big ? `<div class="pill" data-a="1.3">${esc(d.big)}</div>` : "") + (d.sub ? `<div class="sub src" style="font-size:36px;opacity:.75" data-a="1.3">${esc(d.sub)}</div>` : ""); }
+  if (s.scene == "list" && it.length && !ins) return band + it.slice(0, 4).map((x, k) => `<div class="li" data-a="${0.3 + k * 0.6}"><i>${esc(x[0])}</i>${esc(x[1])}</div>`).join("");
+  const big = `<div class="big${s.scene == "number" || s.scene == "cta" ? " acc" : ""}" data-a="0.15"${ins ? ' style="font-size:84px"' : ""}>${esc(d.big || "")}</div>`;
+  return band + ins + big + (d.sub ? `<div class="sub" data-a="0.55"${ins ? ' style="font-size:48px"' : ""}>${esc(d.sub)}</div>` : "");
+}
+window.setup = data => { D = data; const stage = $("stage"), st = stage.style, th = D.theme || {};
+  for (const k of ["bg", "ink", "accent", "alert", "good"]) st.setProperty("--" + k, th[k] || { bg: "#0b0d12", ink: "#fff", accent: "#ffd60a", alert: "#e5343d", good: "#6ea800" }[k]);
+  $("who").textContent = D.who || ""; $("foot").textContent = D.disclaimer || "";
+  const C = D.chars || {}; stage.classList.toggle("chars", !D.cover && Object.keys(C).length > 0 && D.scenes.some(s => s.speaker));
+  stage.classList.toggle("three", Object.keys(C).length > 2);
+  // 캐릭터: 내 그림(url)이 있으면 그걸 쓰고, 없으면 특징대로 그린다. 이름표(badge)가 그림 안에 있으면 아래 이름은 생략
+  $("chars").innerHTML = Object.entries(C).map(([k, c]) => `<div class="ch ${k}" id="ch-${k}"><div class="art">${c.url ? `<img src="${c.url}" alt="">` : ""}</div>${c.url || !c.badge ? `<span>${esc(c.name || "")}</span>` : ""}</div>`).join("");
+  $("scs").innerHTML = D.scenes.map((s, i) => `<div class="sc" id="s${i}">${build(s)}</div>`).join(""); };
+
+// 미디어의 지금 프레임 주소(사진은 한 장, 영상은 미리 뽑아 둔 프레임)
+const frameUrl = (m, u) => m.type == "video" ? `${m.dir}/${String(clamp(Math.floor(u * m.fps) + 1, 1, m.n)).padStart(5, "0")}.jpg` : m.url;
+const setImg = (img, url) => img.getAttribute("src") == url && img.complete ? Promise.resolve() : new Promise(r => { img.onload = img.onerror = () => r(); img.src = url; });
+// 모션: 장면 길이에 걸쳐 천천히 움직인다
+function motion(m, k) { const z = 0.14 * k;
+  return { zoomin: `scale(${1 + z})`, zoomout: `scale(${1.14 - z})`, panleft: `scale(1.16) translateX(${(0.5 - k) * 8}%)`, panright: `scale(1.16) translateX(${(k - 0.5) * 8}%)`, panup: `scale(1.16) translateY(${(0.5 - k) * 8}%)` }[m] || "none"; }
+
+window.seek = async t => { if (!D) return;
+  let cur = D.scenes.findIndex(s => t >= s.start && t < s.end); if (cur < 0) cur = t >= D.dur ? D.scenes.length - 1 : 0;
+  const S = D.scenes[cur], u = t - S.start, m = S.media, k = clamp(u / (S.end - S.start)), jobs = [];
+  // 배경
+  const bgi = $("bgi"), bgOn = m && (m.place == "bg" || m.place == "full");
+  bgi.style.display = bgOn ? "block" : "none"; $("dim").className = bgOn ? (m.place == "full" ? "full" : "on") : "";
+  if (bgOn) { jobs.push(setImg(bgi, frameUrl(m, u))); bgi.style.transform = motion(m.motion, k); }
+  D.scenes.forEach((s, i) => { const el = $("s" + i), on = i == cur; el.style.display = on ? "flex" : "none"; if (!on) return;
+    el.style.opacity = D.cover ? 1 : clamp((s.end - t) / 0.18);
+    const mi = el.querySelector(".mi"); if (mi) { jobs.push(setImg(mi, frameUrl(m, u))); mi.style.transform = motion(m.motion, k); }
+    el.querySelectorAll("[data-a]").forEach(n => { const a = D.cover ? 1 : ease((u - +n.dataset.a) / 0.35);
+      if (n.dataset.w !== undefined) { n.style.width = (a * +n.dataset.w * 100) + "%"; return; }
+      n.style.opacity = a; const r = n.classList.contains("band") ? " rotate(-2deg)" : n.classList.contains("pill") ? " rotate(3deg)" : ""; n.style.transform = `translateY(${(1 - a) * 40}px)` + r; }); });
+  // 캐릭터: 말하는 쪽은 커지고 말에 맞춰 살짝 들썩, 듣는 쪽은 어둡게
+  const W = S.words || [], speaking = W.some(w => t >= w.s && t < w.e);
+  // 한 장면 안에서도 문장마다 말하는 캐릭터가 바뀔 수 있다
+  const T = (S.turns || []).find(x => t < x.e) || (S.turns || []).at(-1) || S, spk = T.speaker, spkExpr = T.expr;
+  for (const key of Object.keys(D.chars || {})) { const el = $("ch-" + key), on = spk == key, c = D.chars[key];
+    const bob = on && speaking ? Math.abs(Math.sin(t * 14)) * 14 : 0, sc = on ? 1.08 : 0.88;
+    // 표정: 말하는 쪽은 그 문장의 표정, 듣는 쪽은 반응 표정. 말하는 동안 입이 움직인다
+    if (!c.url) { const ex = on ? (spkExpr || "neutral") : (S.react?.[key] || "neutral"), open = on && speaking ? 0.35 + 0.65 * Math.abs(Math.sin(t * 17)) : 0, sig = ex + "|" + open.toFixed(2);
+      const art = el.querySelector(".art"); if (art.dataset.sig != sig) { art.dataset.sig = sig; art.innerHTML = charSVG(c, ex, open); } }
+    el.style.transform = `translateY(${-bob}px) scale(${sc})`; el.style.opacity = !spk || on ? 1 : 0.8; el.style.filter = !spk || on ? "none" : "brightness(.72)"; }
+  $("pg").textContent = D.cover ? "" : `${cur + 1} / ${D.scenes.length}`;
+  $("prog").style.width = (D.cover ? 0 : clamp(t / D.dur) * 100) + "%";
+  // 자막: 지금 말하는 단어를 포함한 3단어 묶음, 말하는 단어만 강조
+  const cap = $("cap");
+  if (D.cover || !W.length) cap.innerHTML = "";
+  else { let wi = W.findIndex(w => t < w.e); if (wi < 0) wi = W.length - 1; const g = Math.floor(wi / 3) * 3;
+    cap.innerHTML = W.slice(g, g + 3).map((w, j) => g + j == wi && t >= w.s ? `<em>${esc(w.w)}</em>` : esc(w.w)).join(" "); }
+  await Promise.all(jobs);
+};
+</script></body></html>

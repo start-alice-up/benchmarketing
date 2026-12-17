@@ -1,0 +1,32 @@
+{
+ "id": "aitech",
+ "name": "AI·테크 소식 계정",
+ "field": "AI 서비스·도구 소식과 사용법",
+ "tone": "~해요체. 무엇이 나왔는지 → 누가 받을 수 있는지 → 어떻게 하는지 순서.",
+ "rules": [
+  "무료 혜택·초대코드는 조건·기한·대상·한도를 반드시 함께 말함",
+  "공식 공지 링크가 사실 메모에 없으면 확인 필요로 표시",
+  "내 초대코드로 보상을 받으면 캡션에 그 사실을 적음",
+  "'무조건', '누구나', '평생' 같은 단정 표현 금지"
+ ],
+ "disclaimer": "혜택 조건은 바뀔 수 있어요. 공식 공지를 확인하세요",
+ "theme": {
+  "bg": "#0d0b14",
+  "ink": "#ffffff",
+  "accent": "#7cf5c4",
+  "alert": "#ff5a7a",
+  "good": "#7cf5c4"
+ },
+ "characters": {
+  "a": {
+   "name": "궁금한 쪽",
+   "img": "chars/asker.svg",
+   "voice": "ko-KR-InJoonNeural"
+  },
+  "b": {
+   "name": "알려 주는 쪽",
+   "img": "chars/answerer.svg",
+   "voice": "ko-KR-SunHiNeural"
+  }
+ }
+}
