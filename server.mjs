@@ -47,6 +47,9 @@ const api = {
     if (b.cast && typeof b.cast == "object") p.cast = Object.keys(b.cast).length ? b.cast : null;
     if (Number.isInteger(b.cover) && p.covers?.[b.cover]) { p.cover = p.covers[b.cover]; if (p.coverFiles?.[b.cover]) p.coverFile = p.coverFiles[b.cover]; }
     if (b.perf && typeof b.perf == "object") p.perf = { ...(p.perf || {}), ...b.perf };
+    if (Array.isArray(b.covers)) { p.covers = b.covers.map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "" }));
+      p.cover = p.covers[Number.isInteger(b.cover) ? b.cover : 0] || p.cover; p.coverFiles = []; }
+    if (typeof b.coverBg == "string") p.coverBg = b.coverBg;
     for (const k of ["title", "caption", "pinned"]) if (typeof b[k] == "string") p[k] = b[k];
     // 고친 대본 저장
     if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan?.[i] && l) { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; } });

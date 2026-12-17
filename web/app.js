@@ -396,24 +396,33 @@ async function drawAnalysis() {
 }
 
 // ── 썸네일 ──
-let TH_DIRTY = false;
-function thDirty() { TH_DIRTY = true; }
+// 글자를 고치면 미리보기에 바로 보이고 잠시 뒤 저장된다. 이미지 파일은 제작을 누르거나 영상을 만들 때 그린다.
+let TH_T = null, TH_CUR = 0;
 const thRead = () => [...document.querySelectorAll("#thMine .th")].map((el, i) => ({ ...(P.covers?.[i] || {}), band: el.querySelector("[data-f=band]").value, l1: el.querySelector("[data-f=l1]").value, l2: el.querySelector("[data-f=l2]").value }));
-function thAdd() { P.covers = [...thRead(), { band: "", l1: "", l2: "", type: "직접" }]; TH_DIRTY = true; drawThumb(true); }
-function thDel(i) { const c = thRead(); c.splice(i, 1); P.covers = c; TH_DIRTY = true; drawThumb(true); }
-async function thPick(i) { if (TH_DIRTY) return toast("제작 후 선택"); await pickCover(i); }
-async function makeThumbs() { if (!P) return; const covers = thRead(); if (!covers.some(c => c.l1 || c.l2)) return toast("문구 없음");
-  try { await api("/api/thumbs", { id: P.id, covers, bg: $("thBg").value }); } catch (e) { return toast(e.message, 4000); }
-  TH_DIRTY = false; showJob({ logs: ["썸네일 시작"] }); poll(P.id); }
-function drawThumb(keep) {
-  if (!keep) TH_DIRTY = false; $("thRef").innerHTML = ""; $("thMine").innerHTML = ""; $("thBg").innerHTML = "";
-  if (!P) return; const refs = refKeys();
+const thBgUrl = () => { const v = $("thBg").value, f = v == "none" ? "" : v || (P.plan || []).map(p => p.media).find(m => m?.file && m.place == "bg" && /\.(jpe?g|png|webp)$/i.test(m.file))?.file; return f ? `/work/${P.id}/src/${encodeURIComponent(f)}` : ""; };
+async function thSave() { clearTimeout(TH_T); TH_T = null; if (!P) return; P.covers = thRead(); P.cover = P.covers[TH_CUR] || P.covers[0]; P.coverBg = $("thBg").value; P.coverFiles = [];
+  try { await api("/api/update", { id: P.id, covers: P.covers, cover: TH_CUR, coverBg: P.coverBg }); } catch (e) { toast(e.message); } }
+function thEdit(i) { const el = document.querySelectorAll("#thMine .th")[i], g = f => el.querySelector(`[data-f=${f}]`).value;
+  el.querySelector(".pv i").textContent = g("band"); el.querySelector(".pv i").hidden = !g("band"); el.querySelector(".pv b").textContent = g("l1"); el.querySelector(".pv .l2").textContent = g("l2");
+  clearTimeout(TH_T); TH_T = setTimeout(thSave, 700); }
+function thDirty() { document.querySelectorAll("#thMine .pv").forEach(p => p.style.backgroundImage = thBgUrl() ? `url("${thBgUrl()}")` : "none"); clearTimeout(TH_T); TH_T = setTimeout(thSave, 300); }
+function thAdd() { P.covers = [...thRead(), { band: "", l1: "", l2: "", type: "직접" }]; drawThumb(); thSave(); }
+function thDel(i) { const c = thRead(); c.splice(i, 1); P.covers = c; if (TH_CUR >= c.length) TH_CUR = 0; drawThumb(); thSave(); }
+function thPick(i) { TH_CUR = i; document.querySelectorAll("#thMine .th").forEach((el, k) => { el.classList.toggle("on", k == i); el.querySelector(".sel").hidden = k != i; }); thSave(); }
+async function makeThumbs() { if (!P) return; const covers = thRead(); if (!covers.some(c => c.l1 || c.l2)) return toast("문구 없음"); clearTimeout(TH_T);
+  try { await api("/api/thumbs", { id: P.id, covers, bg: $("thBg").value, cover: TH_CUR }); } catch (e) { return toast(e.message, 4000); }
+  showJob({ logs: ["썸네일 시작"] }); poll(P.id); }
+function drawThumb() {
+  $("thRef").innerHTML = ""; $("thMine").innerHTML = ""; $("thBg").innerHTML = "";
+  if (!P) return; const refs = refKeys(), th = PROFILES.find(x => x.id == P.profile)?.theme || {};
   $("thBg").innerHTML = opt([["", "배경 자동"], ["none", "배경 없음"], ...(P.sources || []).filter(f => /\.(jpe?g|png|webp)$/i.test(f)).map(f => [f, f])], P.coverBg || "");
   $("thRef").innerHTML = refs.map(k => { const V = P.vids[k], T = (P.ra || {})[k]?.thumb;
     return `<div class="card"><div class="ch"><h2>레퍼런스${refs.length > 1 ? " " + k.toUpperCase() : ""}</h2><span class="chip">${esc(V.who || "")}</span></div><div class="cb thref"><img src="${V.coverRef || V.frames + "/01.jpg"}" alt="">${T ? `<div>${rows([["문구", esc(T.text)], ["배치", esc(T.layout)], ["공식", esc(T.formula)], ["가져올 것", ul(T.take)], ["뺄 것", ul(T.drop)]])}</div>` : ""}</div></div>`; }).join("");
-  const list = P.covers || (P.cover ? [P.cover] : []), cur = Math.max(0, list.findIndex(c => c.l1 == P.cover?.l1 && c.l2 == P.cover?.l2));
-  $("thMine").innerHTML = list.map((c, i) => `<div class="card th${i == cur ? " on" : ""}"><button class="thimg" onclick="thPick(${i})">${P.coverFiles?.[i] && !keep ? `<img src="${P.coverFiles[i]}" alt="">` : `<div class="empty">없음</div>`}</button>
-      <div class="cb"><div class="chips" style="flex-wrap:nowrap">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}${i == cur ? '<span class="chip g">선택</span>' : ""}<div class="grow"></div><button class="ib s" title="삭제" onclick="thDel(${i})">${ms("close")}</button></div>
-      <input class="in" data-f="band" value="${esc(c.band || "")}" oninput="thDirty()"><input class="in b" data-f="l1" value="${esc(c.l1 || "")}" oninput="thDirty()"><input class="in b" data-f="l2" value="${esc(c.l2 || "")}" oninput="thDirty()">
+  const list = P.covers || (P.cover ? [P.cover] : []); TH_CUR = Math.max(0, list.findIndex(c => c.l1 == P.cover?.l1 && c.l2 == P.cover?.l2));
+  const bg = thBgUrl();
+  $("thMine").style.cssText = `--pbg:${th.bg || "#0b0d12"};--pac:${th.accent || "#ffd60a"};--pink:${th.ink || "#fff"}`;
+  $("thMine").innerHTML = list.map((c, i) => `<div class="card th${i == TH_CUR ? " on" : ""}"><button class="thimg" onclick="thPick(${i})"><div class="pv" style="background-image:${bg ? `url('${bg}')` : "none"}"><i${c.band ? "" : " hidden"}>${esc(c.band || "")}</i><b>${esc(c.l1 || "")}</b><b class="l2">${esc(c.l2 || "")}</b></div></button>
+      <div class="cb"><div class="chips" style="flex-wrap:nowrap">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}<span class="chip g sel"${i == TH_CUR ? "" : " hidden"}>선택</span><div class="grow"></div>${P.coverFiles?.[i] ? `<a class="ib s" title="이미지" href="${P.coverFiles[i]}" download="thumbnail_${i + 1}.jpg">${ms("download")}</a>` : ""}<button class="ib s" title="삭제" onclick="thDel(${i})">${ms("close")}</button></div>
+      <input class="in" data-f="band" value="${esc(c.band || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l1" value="${esc(c.l1 || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l2" value="${esc(c.l2 || "")}" oninput="thEdit(${i})">
       ${c.why ? `<small>${esc(c.why)}</small>` : ""}</div></div>`).join("") || '<div class="empty">없음</div>';
 }

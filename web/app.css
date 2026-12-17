@@ -214,3 +214,12 @@ ul.plain{margin:0;padding-left:18px;display:grid;gap:4px}
 .thimg{display:block;width:100%;aspect-ratio:9/16;border:0;padding:0;background:#f1f3f4;cursor:pointer;border-radius:8px 8px 0 0;overflow:hidden}.thimg img{width:100%;height:100%;object-fit:cover;display:block}
 .th .cb{display:grid;gap:6px}.th .in.b{font-weight:700}.th small{color:var(--tx2);font-size:12px}
 @media(max-width:1100px){.anwrap{grid-template-columns:minmax(0,1fr)}.anside{position:static;max-width:300px}.thwrap{grid-template-columns:minmax(0,1fr)}}
+
+/* 썸네일 미리보기: 글자를 고치는 대로 바로 보인다 */
+.thimg{container-type:inline-size}
+.pv{position:relative;width:100%;height:100%;background:var(--pbg) center/cover;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2cqw;padding:0 7.8cqw;padding-top:14cqw;text-align:left;color:var(--pink);font-family:"Pretendard","Noto Sans KR",sans-serif}
+.pv::before{content:"";position:absolute;inset:0;background:linear-gradient(#0007,#000a 45%,#000c)}
+.pv>*{position:relative;word-break:keep-all}
+.pv i{font-style:normal;background:var(--pac);color:#111;font-weight:800;font-size:4.6cqw;padding:.9cqw 2.4cqw;border-radius:.6cqw}
+.pv b{font-weight:900;font-size:14.6cqw;line-height:1.08;letter-spacing:-.46cqw}.pv b.l2{color:var(--pac)}
+.th .cb{min-width:0;overflow:hidden}.th .in{min-width:0;width:100%}.th .chips .chip{flex:none}
