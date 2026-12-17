@@ -119,7 +119,6 @@
 
   <section class="page" id="p-plan">
     <div class="ph"><h1>기획</h1><div class="grow"></div>
-      <button class="btn" id="editBtn" onclick="editPlan()"><span translate="no" class="notranslate ms">edit</span>수정</button>
       <button class="btn fill" onclick="makeVideo()"><span translate="no" class="notranslate ms">movie</span>제작</button></div>
     <div class="tabs" id="planTabs">
       <button data-t="script" class="on">대본</button><button data-t="f10">공식</button><button data-t="pairs">대조</button>
@@ -138,6 +137,7 @@
   <section class="page" id="p-result">
     <div class="ph"><h1>결과</h1><div class="grow"></div><a class="btn" id="dlBtn" hidden download><span translate="no" class="notranslate ms">download</span>MP4</a></div>
     <div class="vids" id="result"></div>
+    <div class="card" id="rsCard" hidden><div class="ch"><h2>대본</h2><div class="grow"></div><button class="btn" onclick="makeVideo()"><span translate="no" class="notranslate ms">refresh</span>다시 제작</button></div><div class="cb script" id="resScript"></div></div>
     <div class="card" id="tlCard" hidden><div class="ch"><h2>컷</h2></div><div class="cb" id="timeline"></div></div>
   </section>
 
@@ -145,10 +145,9 @@
   <section class="page" id="p-report">
     <div class="ph"><h1>보고서</h1><div class="grow"></div><div class="score" id="score"></div></div>
     <div id="note"></div>
-    <div class="scards" id="statBox"></div>
     <div class="card"><div class="ch"><h2>피드백</h2><div class="grow"></div><div class="chips" id="fbFilter"></div></div>
       <div id="fbList"></div></div>
-    <div class="card"><div class="ch"><h2>수정 대본</h2><small id="finalMeta"></small><div class="grow"></div><button class="ib" title="복사" onclick="copyText('finalScript')"><span translate="no" class="notranslate ms">content_copy</span></button></div>
+    <div class="card"><div class="ch"><h2>수정 대본</h2><small id="finalMeta"></small><div class="grow"></div><button class="btn text" id="applyFinal" onclick="applyFinal()">대본에 적용</button><button class="ib" title="복사" onclick="copyText('finalScript')"><span translate="no" class="notranslate ms">content_copy</span></button></div>
       <div class="cb script" id="finalScript"></div></div>
   </section>
 

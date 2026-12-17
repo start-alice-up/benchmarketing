@@ -223,3 +223,5 @@ ul.plain{margin:0;padding-left:18px;display:grid;gap:4px}
 .pv i{font-style:normal;background:var(--pac);color:#111;font-weight:800;font-size:4.6cqw;padding:.9cqw 2.4cqw;border-radius:.6cqw}
 .pv b{font-weight:900;font-size:14.6cqw;line-height:1.08;letter-spacing:-.46cqw}.pv b.l2{color:var(--pac)}
 .th .cb{min-width:0;overflow:hidden}.th .in{min-width:0;width:100%}.th .chips .chip{flex:none}
+[contenteditable=true]{outline:0;border-radius:4px;cursor:text}[contenteditable=true]:hover{background:#f1f3f4}[contenteditable=true]:focus{background:#fff;box-shadow:0 0 0 2px var(--bl)}
+.script p[contenteditable]{padding:10px 8px;margin:0 -8px}

@@ -112,8 +112,8 @@ function drawHome() {
 // ── 작업 화면 그리기 ──
 function render() {
   drawTop(); drawHome();
-  ["refList", "srcs", "result", "fbList", "formula", "pairs", "finalScript", "statBox", "f10", "plan", "unv", "kitBox", "cast", "timeline", "score", "note", "fbFilter", "hook"].forEach(id => $(id).innerHTML = "");
-  $("finalMeta").textContent = ""; $("dlBtn").hidden = true; $("tlCard").hidden = true;
+  ["refList", "srcs", "result", "fbList", "formula", "pairs", "finalScript", "resScript", "f10", "plan", "unv", "kitBox", "cast", "timeline", "score", "note", "fbFilter", "hook"].forEach(id => $(id).innerHTML = "");
+  $("finalMeta").textContent = ""; $("dlBtn").hidden = true; $("tlCard").hidden = true; $("rsCard").hidden = true;
   if (!P) return route();
   drawAnalysis(); drawThumb();
   const V = P.vids || {}, refs = refKeys(), out = outKey(), lock = P.state != "new";
@@ -135,7 +135,7 @@ function render() {
   $("plan").innerHTML = (P.pairs || []).length ? P.pairs.map(([role, , , [, ol]], i) => { const f = (P.planF || [])[i] || [], pl = (P.plan || [])[i] || {}, m = pl.media || {}, sens = sentencesOf(ol);
     return `<tr><td class="idx">${pad(i + 1)}</td><td>
       <div class="chips" style="margin-bottom:6px"><span class="chip">${esc(role)}</span>${f.map(n => `<span class="chip b" title="${esc(P.f10?.[n - 1]?.[0] || "")}">공식 ${pad(n)}</span>`).join("")}</div>
-      <p class="pline">${rich(ol)}</p>
+      <p class="pline" contenteditable="true" data-i="${i}" onblur="saveLine(this)" oninput="later(this,saveLine)">${rich(ol)}</p>
       <div class="stage" onchange="saveStaging()">
         ${sens.map((sen, k) => { const tn = pl.turns?.[k] || {};
           return `<div class="turn">${sens.length > 1 ? `<small title="${esc(sen)}">${esc(sen)}</small>` : ""}<select class="sel" data-k="speaker" title="캐릭터">${opt([["", "해설"], ...ck.map(c => [c, cast[c].name || c])], tn.speaker ?? pl.speaker)}</select><select class="sel" data-k="expr" title="표정">${opt(EXPRS, tn.expr || pl.expr || "neutral")}</select>
@@ -155,6 +155,7 @@ function render() {
   $("result").innerHTML = refs.length ? refs.map(vidBox).join("") + (out ? vidBox(out) : `<div class="vid"><div class="lab"><span class="chip b">완성</span></div><div class="pend">${ms("hourglass_empty")}</div></div>`) : '<div class="empty">없음</div>';
   if (out) { $("dlBtn").hidden = false; $("dlBtn").href = V[out].src; }
   const tracks = [...refs, ...(out ? [out] : [])];
+  if (out && (P.plan || []).length) { $("rsCard").hidden = false; $("resScript").innerHTML = P.plan.map((p, i) => `<p contenteditable="true" data-i="${i}" onblur="saveLine(this)" oninput="later(this,saveLine)">${rich(p.line)}</p>`).join(""); }
   if (tracks.length) { $("tlCard").hidden = false; const mx = Math.max(...tracks.map(k => +V[k].dur));
     $("timeline").innerHTML = tracks.map(k => { const x = V[k], c = x.cuts;
       return `<div class="tl${x.role == "out" ? " o" : ""}"><small>${x.role == "out" ? "완성" : esc(x.who)}</small><div class="trk" style="max-width:${(+x.dur / mx * 100).toFixed(1)}%">${c.map((t, i) => { const d = (c[i + 1] ?? +x.dur) - t;
@@ -171,16 +172,13 @@ function render() {
 
   // 보고서
   if (out && P.stats) {
-    const num = s => { const m = /-?\d+(\.\d+)?/.exec(String(s).replace(/,/g, "")); return m ? +m[0] : null; };
-    $("statBox").innerHTML = P.stats.rows.map(r => { const o = r[r.length - 1], ov = Array.isArray(o) ? o[0] : o, cls = Array.isArray(o) ? o[1] : "", rv = Array.isArray(r[1]) ? r[1][0] : r[1];
-      const a = num(rv), b = num(ov), pct = a && b !== null ? (b - a) / Math.abs(a) * 100 : null;
-      return `<div class="sc"><small>${esc(r[0])}</small><b>${esc(ov)}</b><span class="d ${esc(cls)}">${pct === null || Math.abs(pct) < 0.5 ? "" : ms(pct > 0 ? "arrow_upward" : "arrow_downward") + Math.abs(pct).toFixed(0) + "%"}</span><span class="rf">${esc(rv)}</span></div>`; }).join("");
     $("score").innerHTML = ["ok", "mid", "no"].map((k, i) => `<span class="chip ${GRADE[k][1]}">${ms(GRADE[k][2], "sm")}${GRADE[k][0]} ${P.score?.[i] ?? 0}</span>`).join("");
     $("note").innerHTML = P.note ? `<div class="banner r">${ms("report")}<div>${esc(P.note)}</div></div>` : "";
     drawFb();
     $("finalMeta").textContent = P.final?.meta || "";
-    $("finalScript").innerHTML = (P.final?.lines || []).map(l => `<p>${rich(l)}</p>`).join("");
-  } else { $("statBox").innerHTML = '<div class="empty" style="grid-column:1/-1">없음</div>'; $("fbList").innerHTML = '<div class="empty">없음</div>'; }
+    $("finalScript").innerHTML = (P.final?.lines || []).map((l, i) => `<p contenteditable="true" data-i="${i}" onblur="saveFinal()" oninput="later(this,saveFinal)">${rich(l)}</p>`).join("");
+    $("applyFinal").hidden = !(P.final?.lines || []).length;
+  } else { $("applyFinal").hidden = true; $("fbList").innerHTML = '<div class="empty">없음</div>'; }
   route();
 }
 function drawFb() { const V = P.vids, fb = P.fb || [], cnt = k => fb.filter(x => x[0] == k).length;
@@ -198,10 +196,17 @@ async function saveStaging() {
   try { await api("/api/update", { id: P.id, staging }); } catch (e) { toast(e.message); }
 }
 const planLines = () => [...document.querySelectorAll("#plan .pline")].map(p => p.innerHTML.replace(/<br\s*\/?>/g, " ").trim());
-async function editPlan() { const ps = [...document.querySelectorAll("#plan .pline")]; if (!ps.length) return; const on = !ps[0].isContentEditable;
-  ps.forEach(p => p.contentEditable = on); $("editBtn").innerHTML = on ? ms("check") + "완료" : ms("edit") + "수정"; $("editBtn").classList.toggle("fill", on);
-  if (on) return ps[0].focus();
-  const lines = planLines(); try { await api("/api/update", { id: P.id, lines }); lines.forEach((l, i) => { if (P.plan[i]) { P.plan[i].line = l; P.pairs[i][3][1] = l; } }); render(); toast("저장됨"); } catch (e) { toast(e.message); } }
+const later = (el, fn) => { clearTimeout(el._t); el._t = setTimeout(() => fn(el), 900); };
+const lineOf = el => el.innerHTML.replace(/<br\s*\/?>/g, " ").replace(/&nbsp;/g, " ").replace(/<(?!\/?mark\b)[^>]+>/g, "").trim();
+// 대본은 어디서 고쳐도 같은 줄이 바뀐다(기획·결과). 칸을 벗어나면 저장.
+async function saveLine(el) { const i = +el.dataset.i, l = lineOf(el); if (!P?.plan?.[i] || !l || l == P.plan[i].line) return;
+  const lines = P.plan.map((p, k) => k == i ? l : p.line);
+  try { await api("/api/update", { id: P.id, lines }); P.plan[i].line = l; if (P.pairs?.[i]) P.pairs[i][3][1] = l;
+    document.querySelectorAll(`#plan .pline[data-i="${i}"], #resScript p[data-i="${i}"]`).forEach(x => { if (x != el) x.innerHTML = rich(l); }); toast("저장됨"); } catch (e) { toast(e.message); } }
+async function saveFinal() { const lines = [...document.querySelectorAll("#finalScript p")].map(lineOf).filter(Boolean); if (JSON.stringify(lines) == JSON.stringify(P.final?.lines || [])) return;
+  try { await api("/api/update", { id: P.id, finalLines: lines }); P.final = { ...(P.final || {}), lines }; toast("저장됨"); } catch (e) { toast(e.message); } }
+async function applyFinal() { const lines = [...document.querySelectorAll("#finalScript p")].map(lineOf).filter(Boolean);
+  try { const r = await api("/api/update", { id: P.id, finalLines: lines, applyFinal: true }); P = r.project || P; if (!r.project) await openRun(P.id); else render(); go("plan"); toast("적용됨"); } catch (e) { toast(e.message, 4000); } }
 document.querySelectorAll("#planTabs button").forEach(b => b.onclick = () => { document.querySelectorAll("#planTabs button").forEach(x => x.classList.toggle("on", x == b)); document.querySelectorAll("#p-plan [data-tab]").forEach(d => d.hidden = d.dataset.tab != b.dataset.t); });
 
 // ── 게시 글 ──
