@@ -36,8 +36,21 @@ html,body{margin:0;background:#000}
 #stage.three .ch{width:270px}#stage.three .ch .art{width:262px;height:288px}#stage.three .ch.a{left:0}#stage.three .ch.b{right:0}#stage.three .ch.c{left:335px}
 .ch span{display:inline-block;margin-top:4px;background:#fff;color:#111;font-size:26px;font-weight:800;border-radius:999px;padding:2px 16px}
 /* 자막: 흰 글자에 검은 바탕 한 줄 */
-#cap{position:absolute;left:70px;right:70px;top:1330px;text-align:center;font-size:54px;font-weight:700;line-height:1.5;letter-spacing:-1px;word-break:keep-all}
-#cap span{background:#000c;padding:8px 22px;border-radius:10px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#cap{position:absolute;left:84px;right:84px;top:1320px;text-align:left;font-size:68px;font-weight:900;line-height:1.42;letter-spacing:-2px;word-break:keep-all}
+#cap span{background:#000;padding:4px 16px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#cap span.hl{background:var(--alert);color:#fff}
+#stage.endcap #cap{text-align:center}
+/* 표지: 프로필 격자에서 가운데만 잘려 보이므로 글자를 가운데 높이에 크게 둔다 */
+#stage.cover #dim.on{background:linear-gradient(#0007,#000a 45%,#000c)}
+#stage.cover .sc{top:520px;height:880px;justify-content:center;gap:22px}
+#stage.cover .band{font-size:50px;padding:10px 26px}
+#stage.cover .big{font-size:158px;letter-spacing:-5px;line-height:1.08}
+#stage.cover .sub{font-size:158px;font-weight:900;letter-spacing:-5px;line-height:1.08;color:var(--accent);opacity:1}
+/* 날짜 카드 */
+.date{display:flex;gap:40px;align-items:center;align-self:stretch}
+.date .cal{flex:none;width:300px;background:var(--accent);color:var(--on,#111);border-radius:22px;text-align:center;padding:22px 0 26px}
+.date .cal small{display:block;font-size:44px;font-weight:800}.date .cal b{display:block;font-size:190px;font-weight:900;line-height:1;letter-spacing:-6px}
+.date ul{list-style:none;margin:0;padding:0;font-size:54px;font-weight:800;letter-spacing:-1.5px;line-height:1.5;word-break:keep-all}
 #stage.chars #cap{top:1215px}
 </style></head>
 <body><div id="stage"><div id="bg"><img id="bgi" alt=""></div><div id="dim"></div>
@@ -61,6 +74,7 @@ function build(s) {
   if (s.scene == "compare" && it.length >= 2 && !ins) { const mx = Math.max(...it.map(x => num(x[1]))) || 1;
     return band + it.slice(0, 2).map((x, k) => `<div class="row${k == 0 ? " old" : ""}" data-a="${0.25 + k * 0.5}"><small>${esc(x[0])}</small><b>${esc(x[1])}</b><div class="fill" data-w="${num(x[1]) / mx}" data-a="${0.4 + k * 0.5}"></div></div>`).join("")
       + (d.big ? `<div class="pill" data-a="1.3">${esc(d.big)}</div>` : "") + (d.sub ? `<div class="sub src" style="font-size:34px;opacity:.6;font-weight:500" data-a="1.3">${esc(d.sub)}</div>` : ""); }
+  if (s.scene == "date" && !ins) return band + `<div class="date" data-a="0.2"><div class="cal"><small>${esc(d.sub || "")}</small><b>${esc(d.big || "")}</b></div><ul>${it.slice(0, 3).map(x => `<li>${esc(x[1] ?? x[0])}</li>`).join("")}</ul></div>`;
   if (s.scene == "list" && it.length && !ins) return band + it.slice(0, 4).map((x, k) => `<div class="li" data-a="${0.3 + k * 0.6}"><i>${esc(String(x[0]).padStart(2, "0"))}</i>${esc(x[1])}</div>`).join("");
   const big = `<div class="big${s.scene == "number" || s.scene == "cta" ? " acc" : ""}" data-a="0.15"${ins ? ' style="font-size:80px"' : ""}>${esc(d.big || "")}</div>`;
   return band + ins + big + (d.sub ? `<div class="sub" data-a="0.55"${ins ? ' style="font-size:48px"' : ""}>${esc(d.sub)}</div>` : "");
@@ -68,6 +82,7 @@ function build(s) {
 window.setup = data => { D = data; const stage = $("stage"), st = stage.style, th = D.theme || {};
   for (const k of ["bg", "ink", "accent", "alert", "good"]) st.setProperty("--" + k, th[k] || { bg: "#0b0d12", ink: "#fff", accent: "#ffd60a", alert: "#e5343d", good: "#6ea800" }[k]);
   if (th.on) st.setProperty("--on", th.on);
+  stage.classList.toggle("cover", !!D.cover);
   const C = D.chars || {}; stage.classList.toggle("chars", !D.cover && Object.keys(C).length > 0 && D.scenes.some(s => s.speaker));
   stage.classList.toggle("three", Object.keys(C).length > 2);
   // 캐릭터: 내 그림(url)이 있으면 그걸 쓰고, 없으면 특징대로 그린다. 이름표(badge)가 그림 안에 있으면 아래 이름은 생략
@@ -110,7 +125,9 @@ window.seek = async t => { if (!D) return;
   else { // 쉬는 곳(문장 끝)에서 끊고, 한 줄에 네 낱말까지
     if (!S.groups) { S.groups = []; let g = null; W.forEach((w, i) => { if (!g || g.length >= 4 || w.s - W[i - 1].e > 0.18) S.groups.push(g = []); g.push(w); }); }
     const g = S.groups.find(x => t < x.at(-1).e + 0.12) || S.groups.at(-1);
-    cap.innerHTML = t < g[0].s - 0.25 ? "" : `<span>${g.map(w => esc(w.w)).join(" ")}</span>`; }
+    const txt = g.map(w => w.w).join(" "), bare = x => x.replace(/[\s.,!?'"·~]/g, ""), hl = (S.marks || []).some(m => bare(m).length > 1 && (bare(txt).includes(bare(m)) || bare(m).includes(bare(txt))));
+    cap.innerHTML = t < g[0].s - 0.25 ? "" : `<span${hl ? ' class="hl"' : ""}>${esc(txt)}</span>`; }
+  $("stage").classList.toggle("endcap", S.scene == "cta");
   await Promise.all(jobs);
 };
 </script></body></html>

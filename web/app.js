@@ -26,7 +26,7 @@ async function copyText(id) { try { await navigator.clipboard.writeText($(id).in
 
 // ── 이동 ──
 const ALIAS = { make: "source", stats: "report", feedback: "report", kit: "publish" };
-const NEED = ["source", "plan", "result", "report", "publish"];   // 작업이 있어야 열리는 화면
+const NEED = ["source", "analysis", "thumb", "plan", "result", "report", "publish"];   // 작업이 있어야 열리는 화면
 function go(r) { if (location.hash != "#" + r) location.hash = r; else route(); }
 function route() {
   let r = location.hash.slice(1); r = ALIAS[r] || r; if (!$("p-" + r)) r = "home";
@@ -34,7 +34,7 @@ function route() {
   ROUTE = r;
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id == "p-" + r));
   document.querySelectorAll("#nav a").forEach(a => { a.classList.toggle("on", a.dataset.r == r); a.classList.toggle("off", NEED.includes(a.dataset.r) && !P); });
-  if (r != "result") document.querySelectorAll("video").forEach(v => v.pause());
+  if (r != "result" && r != "analysis") document.querySelectorAll("video").forEach(v => v.pause());
   $("main").scrollTop = 0;
 }
 addEventListener("hashchange", route);
@@ -115,6 +115,7 @@ function render() {
   ["refList", "srcs", "result", "fbList", "formula", "pairs", "finalScript", "statBox", "f10", "plan", "unv", "kitBox", "cast", "timeline", "score", "note", "fbFilter", "hook"].forEach(id => $(id).innerHTML = "");
   $("finalMeta").textContent = ""; $("dlBtn").hidden = true; $("tlCard").hidden = true;
   if (!P) return route();
+  drawAnalysis(); drawThumb();
   const V = P.vids || {}, refs = refKeys(), out = outKey(), lock = P.state != "new";
 
   // 소재
@@ -301,7 +302,7 @@ function poll(id) { stopPoll();
     const job = j.job || {}; if (CUR != id) return stopPoll(); if (job.state == "running") { if (P.state != j.project.state) { P.state = j.project.state; drawTop(); } return showJob(job); }
     stopPoll(); hideJob(); await refresh(); await load(id);
     if (job.state == "error") return toast(job.error, 8000);
-    go(job.step == "analyze" ? "plan" : "result"); toast(job.step == "analyze" ? "기획 완료" : "제작 완료", 3500);
+    const to = { analyze: ["plan", "기획 완료"], refan: ["analysis", "분석 완료"], thumbs: ["thumb", "썸네일 완료"] }[job.step] || ["result", "제작 완료"]; go(to[0]); toast(to[1], 3500);
   }, 2000); }
 async function startMake() { if (!P) return;
   if ($("linkIn").value.trim()) await addLink();
@@ -336,3 +337,83 @@ async function newProfile() { const name = await ask({ title: "프로필 추가"
 (async () => { try { PROFILES = (await api("/api/profiles")).profiles; } catch (e) {}
   await refresh(); drawAdmin(); let cur = null; try { cur = localStorage.getItem("reel_cur"); } catch (e) {}
   await pick(RUNS.find(r => r.id == cur)?.id || null); route(); })();
+
+
+// ── 분석: 레퍼런스 정밀 분석 ──
+let AN_K = "a", THEORY = null;
+const fmtN = v => v === "" || v == null ? "" : Number(v).toLocaleString("ko-KR");
+const VD = { hit: ["g", "100만 이상"], good: ["g", "10만 이상"], mid: ["y", "10만 미만"], low: ["r", "조회 1,000 미만"], unknown: ["", "성과 미확인"] };
+function perfLevel(p) { const v = Number(p?.views); return !p || p.views === "" || p.views == null || Number.isNaN(v) ? "unknown" : v < 1000 ? "low" : v >= 1e6 ? "hit" : v >= 1e5 ? "good" : "mid"; }
+document.querySelectorAll("#anTabs button").forEach(b => b.onclick = () => { document.querySelectorAll("#anTabs button").forEach(x => x.classList.toggle("on", x == b)); document.querySelectorAll("#p-analysis [data-tab]").forEach(t => t.hidden = t.dataset.tab != b.dataset.t); });
+function anSeek(t) { const v = $("anV"); if (!v.src) return; t = Math.max(0, Math.min(v.duration || 1e9, +(+t).toFixed(2))); v.pause(); v.currentTime = t; $("anT").value = t.toFixed(2); }
+function anStep(d) { anSeek(+$("anT").value + d); }
+$("anV").addEventListener("timeupdate", () => { if (document.activeElement != $("anT")) $("anT").value = $("anV").currentTime.toFixed(2); const c = $("anRuler").querySelector("i.now"); if (c && $("anV").duration) c.style.left = ($("anV").currentTime / $("anV").duration * 100) + "%"; });
+const rows = a => `<table class="tb">${a.filter(x => x[1]).map(([k, v]) => `<tr><td class="top" style="width:130px;color:var(--tx2);white-space:nowrap">${k}</td><td>${v}</td></tr>`).join("")}</table>`;
+const tBtn = t => `<button class="chip b tm" onclick="anSeek(${+t})">${(+t).toFixed(2)}</button>`;
+const ul = a => (a || []).length ? `<ul class="plain">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+async function savePerf() { const p = {}; document.querySelectorAll("#anPerf [data-p]").forEach(i => p[i.dataset.p] = i.value.replace(/[^\d]/g, "")); P.perf = { ...(P.perf || {}), [AN_K]: p };
+  try { await api("/api/update", { id: P.id, perf: P.perf }); } catch (e) { return toast(e.message); } drawAnalysis(); }
+async function startRefan() { if (!P) return; if (!(P.links || []).length) { go("source"); return toast("레퍼런스 없음"); }
+  const lv = perfLevel((P.perf || {})[AN_K]);
+  if (lv == "unknown" || lv == "low") { const ok = await ask({ title: lv == "low" ? "조회 1,000 미만" : "성과 미확인", msg: lv == "low" ? "문제점 분석으로 진행" : "수치 없이 구조만 분석", ok: "분석" }); if (ok === null || ok === false) return; }
+  try { await api("/api/refan", { id: P.id, links: P.links, perf: P.perf || {} }); } catch (e) { return toast(e.message, 4000); }
+  showJob({ logs: ["분석 시작"] }); poll(P.id); }
+async function drawAnalysis() {
+  ["anRefs", "anPerf", "anOver", "anHook", "anTime", "anDesign", "anTheory", "anRuler"].forEach(id => $(id).innerHTML = ""); $("anSide").hidden = true;
+  if (!P) return; const refs = refKeys(); if (!refs.includes(AN_K)) AN_K = refs[0] || "a";
+  if (!THEORY) { try { THEORY = await api("/api/theory"); } catch (e) { THEORY = {}; } }
+  const V = (P.vids || {})[AN_K], R = (P.ra || {})[AN_K], pf = (P.perf || {})[AN_K] || { views: V?.stats?.views ?? "", likes: V?.stats?.likes ?? "", comments: V?.stats?.comments ?? "", saves: "", shares: "" };
+  $("anRefs").innerHTML = refs.length > 1 ? refs.map(k => `<button class="chip${k == AN_K ? " b" : ""}" onclick="AN_K='${k}';drawAnalysis()">${k.toUpperCase()} ${esc(P.vids[k].who || "")}</button>`).join("") : V ? `<span class="chip">${esc(V.who || "")}</span>` : "";
+  const lv = perfLevel(pf), vd = VD[lv];
+  $("anPerf").innerHTML = `<div class="card"><div class="ch"><h2>성과</h2><span class="chip ${vd[0]}">${vd[1]}</span></div><div class="cb perf">${[["views", "조회"], ["likes", "좋아요"], ["comments", "댓글"], ["saves", "저장"], ["shares", "공유"]].map(([k, t]) => `<label>${t}<input class="in" data-p="${k}" inputmode="numeric" value="${esc(fmtN(pf[k]))}" onchange="savePerf()"></label>`).join("")}</div>${R?.verdict?.text ? `<div class="cb" style="padding-top:0">${esc(R.verdict.text)}</div>` : ""}</div>`;
+  const F = THEORY.formulas || [], used = new Set([...(R?.formulas || []), ...(R?.hook?.formulas || [])].map(f => +f.n));
+  const how = n => [...(R?.hook?.formulas || []), ...(R?.formulas || [])].filter(f => +f.n == n).map(f => f.how + (f.at ? ` (${f.at})` : "")).join(" · ");
+  const tags = (list, on) => `<div class="chips">${(list || []).map(x => `<span class="chip${on(x) ? " b" : ""}">${esc(x)}</span>`).join("")}</div>`;
+  const copyOn = x => (R?.hook?.copy || []).some(c => c.type && (x.includes(c.type) || c.type.includes(x.split("(")[0])));
+  $("anTheory").innerHTML = `<div class="card"><div class="ch"><h2>성공 공식 18</h2><span class="chip b">${used.size}</span></div><table class="tb">${F.map((f, i) => `<tr${used.has(i + 1) ? ' class="sel"' : ""}><td class="idx">${i + 1}</td><td style="width:170px;font-weight:500">${esc(f)}</td><td>${esc(how(i + 1))}</td></tr>`).join("")}</table></div>
+    <div class="card"><div class="ch"><h2>카피 · 후킹</h2></div><div class="cb">${rows([["핵심 카피 7", tags(THEORY.copy, copyOn)], ["영상 후킹 3", tags(THEORY.hook3, copyOn)], ["심화 훅", tags(THEORY.hook16, copyOn)], ["영상 형식 7", tags(THEORY.formats, x => (R?.format?.types || []).includes((THEORY.formats || []).indexOf(x) + 1))], ["셀링포인트 17", tags(THEORY.selling, x => (R?.selling || []).some(s => +s.n == (THEORY.selling || []).indexOf(x) + 1))]])}</div></div>`;
+  if (!V) { $("anOver").innerHTML = '<div class="empty">없음</div>'; return; }
+  // 영상·0.01초 이동
+  $("anSide").hidden = false; const v = $("anV"); if (v.getAttribute("src") != V.src) v.src = V.src;
+  const ev = V.events || [];
+  $("anRuler").innerHTML = `<i class="now"></i>` + V.cuts.map(c => `<b style="left:${c / V.dur * 100}%" title="${c.toFixed(2)}" onclick="anSeek(${c})"></b>`).join("") + ev.map(t => `<u style="left:${t / V.dur * 100}%" title="${t.toFixed(2)}" onclick="anSeek(${t})"></u>`).join("");
+  if (!R) { $("anOver").innerHTML = '<div class="empty">없음</div>'; }
+  else {
+    $("anOver").innerHTML = `<div class="card"><div class="ch"><h2>요약</h2></div>${rows([["주제", esc(R.summary?.topic)], ["카테고리", esc(R.summary?.category)], ["키워드", (R.summary?.keywords || []).map(x => `<span class="chip">${esc(x)}</span>`).join(" ")], ["고정 문구", esc(R.fixed)]])}</div>
+      <div class="card"><div class="ch"><h2>구조</h2><span class="chip b">${esc(R.format?.goal || "")}</span></div>${rows([["형식", (R.format?.types || []).map(n => `<span class="chip b">${n} ${esc((THEORY.formats || [])[n - 1] || "")}</span>`).join(" ")], ["도입", esc(R.format?.intro)], ["중반", esc(R.format?.mid)], ["후반", esc(R.format?.outro)]])}</div>
+      <div class="card"><div class="ch"><h2>공식</h2></div><table class="tb">${(R.formulas || []).map(f => `<tr><td class="idx">${f.n}</td><td style="width:150px;font-weight:500">${esc(F[f.n - 1] || "")}</td><td>${esc(f.how)}</td><td class="num" style="color:var(--tx2)">${esc(f.at || "")}</td></tr>`).join("")}</table></div>`;
+    const H = R.hook || {};
+    $("anHook").innerHTML = `<div class="card"><div class="ch"><h2>첫 3초</h2></div>${rows([["최초 자막", esc(H.sub)], ["초반 멘트", esc(H.line)], ["장면", esc(H.scene)]])}</div>
+      <div class="card"><div class="ch"><h2>순서</h2></div><table class="tb">${(H.beats || []).map(b => `<tr class="click" onclick="anSeek(${+b.t})"><td style="width:80px">${tBtn(b.t)}</td><td>${esc(b.what)}</td></tr>`).join("")}</table></div>
+      <div class="card"><div class="ch"><h2>공식 · 카피</h2></div><table class="tb">${(H.formulas || []).map(f => `<tr><td style="width:170px"><span class="chip b">${f.n} ${esc(F[f.n - 1] || "")}</span></td><td>${esc(f.how)}</td></tr>`).join("")}${(H.copy || []).map(c => `<tr><td><span class="chip y">${esc(c.type)}</span></td><td>${esc(c.how)}</td></tr>`).join("")}</table></div>`;
+    $("anTime").innerHTML = `<div class="card"><table class="tb"><tr><th>시간</th><th>내레이션</th><th>자막</th><th>장면</th></tr>${(R.timeline || []).map(x => `<tr class="click" onclick="anSeek(${+x.s})"><td class="top" style="white-space:nowrap">${tBtn(x.s)} – ${(+x.e).toFixed(2)}</td><td class="top">${esc(x.narr)}</td><td class="top">${esc(x.sub)}</td><td class="top">${esc(x.scene)}</td></tr>`).join("")}</table></div>`;
+    const D = R.design || {};
+    $("anDesign").innerHTML = `<div class="card"><div class="ch"><h2>글씨 · 배치</h2></div>${rows([["글씨체", esc(D.font)], ["자막", esc(D.caption)], ["배치", esc(D.layout)], ["색", (D.colors || []).map(c => `<span class="sw" style="background:${esc(c)}" title="${esc(c)}"></span>`).join("")]])}</div>
+      <div class="two"><div class="card"><div class="ch"><h2>가져올 것</h2><span class="chip g">${(D.take || []).length}</span></div><div class="cb">${ul(D.take)}</div></div><div class="card"><div class="ch"><h2>뺄 것</h2><span class="chip r">${(D.drop || []).length}</span></div><div class="cb">${ul(D.drop)}</div></div></div>`;
+  }
+  // 첫 3초 전체 프레임 (분석 전에도 보임)
+  if (V.hookN) $("anHook").insertAdjacentHTML("beforeend", `<div class="card"><div class="ch"><h2>프레임</h2><span class="chip">${V.hookN} · ${V.fps}fps</span><div class="grow"></div>${ev.filter(t => t <= 3).map(tBtn).join(" ")}</div><div class="cb frames">${Array.from({ length: V.hookN }, (_, i) => { const t = i / V.fps, hit = ev.some(e => Math.abs(e - t) < 0.5 / V.fps); return `<button class="fr${hit ? " hit" : ""}" onclick="anSeek(${t.toFixed(2)})"><img loading="lazy" src="${V.hook}/${String(i + 1).padStart(3, "0")}.jpg" alt=""><span>${t.toFixed(2)}</span></button>`; }).join("")}</div></div>`);
+}
+
+// ── 썸네일 ──
+let TH_DIRTY = false;
+function thDirty() { TH_DIRTY = true; }
+const thRead = () => [...document.querySelectorAll("#thMine .th")].map((el, i) => ({ ...(P.covers?.[i] || {}), band: el.querySelector("[data-f=band]").value, l1: el.querySelector("[data-f=l1]").value, l2: el.querySelector("[data-f=l2]").value }));
+function thAdd() { P.covers = [...thRead(), { band: "", l1: "", l2: "", type: "직접" }]; TH_DIRTY = true; drawThumb(true); }
+function thDel(i) { const c = thRead(); c.splice(i, 1); P.covers = c; TH_DIRTY = true; drawThumb(true); }
+async function thPick(i) { if (TH_DIRTY) return toast("제작 후 선택"); await pickCover(i); }
+async function makeThumbs() { if (!P) return; const covers = thRead(); if (!covers.some(c => c.l1 || c.l2)) return toast("문구 없음");
+  try { await api("/api/thumbs", { id: P.id, covers, bg: $("thBg").value }); } catch (e) { return toast(e.message, 4000); }
+  TH_DIRTY = false; showJob({ logs: ["썸네일 시작"] }); poll(P.id); }
+function drawThumb(keep) {
+  if (!keep) TH_DIRTY = false; $("thRef").innerHTML = ""; $("thMine").innerHTML = ""; $("thBg").innerHTML = "";
+  if (!P) return; const refs = refKeys();
+  $("thBg").innerHTML = opt([["", "배경 자동"], ["none", "배경 없음"], ...(P.sources || []).filter(f => /\.(jpe?g|png|webp)$/i.test(f)).map(f => [f, f])], P.coverBg || "");
+  $("thRef").innerHTML = refs.map(k => { const V = P.vids[k], T = (P.ra || {})[k]?.thumb;
+    return `<div class="card"><div class="ch"><h2>레퍼런스${refs.length > 1 ? " " + k.toUpperCase() : ""}</h2><span class="chip">${esc(V.who || "")}</span></div><div class="cb thref"><img src="${V.coverRef || V.frames + "/01.jpg"}" alt="">${T ? `<div>${rows([["문구", esc(T.text)], ["배치", esc(T.layout)], ["공식", esc(T.formula)], ["가져올 것", ul(T.take)], ["뺄 것", ul(T.drop)]])}</div>` : ""}</div></div>`; }).join("");
+  const list = P.covers || (P.cover ? [P.cover] : []), cur = Math.max(0, list.findIndex(c => c.l1 == P.cover?.l1 && c.l2 == P.cover?.l2));
+  $("thMine").innerHTML = list.map((c, i) => `<div class="card th${i == cur ? " on" : ""}"><button class="thimg" onclick="thPick(${i})">${P.coverFiles?.[i] && !keep ? `<img src="${P.coverFiles[i]}" alt="">` : `<div class="empty">없음</div>`}</button>
+      <div class="cb"><div class="chips" style="flex-wrap:nowrap">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}${i == cur ? '<span class="chip g">선택</span>' : ""}<div class="grow"></div><button class="ib s" title="삭제" onclick="thDel(${i})">${ms("close")}</button></div>
+      <input class="in" data-f="band" value="${esc(c.band || "")}" oninput="thDirty()"><input class="in b" data-f="l1" value="${esc(c.l1 || "")}" oninput="thDirty()"><input class="in b" data-f="l2" value="${esc(c.l2 || "")}" oninput="thDirty()">
+      ${c.why ? `<small>${esc(c.why)}</small>` : ""}</div></div>`).join("") || '<div class="empty">없음</div>';
+}

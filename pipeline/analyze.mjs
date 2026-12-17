@@ -2,7 +2,7 @@
 import path from "node:path";
 import { fetchRef, analyzeVideo } from "./media.mjs";
 import { askJSON } from "./ai.mjs";
-import { readJ, writeJ, pad } from "./util.mjs";
+import { readJ, writeJ, pad, existsSync } from "./util.mjs";
 
 const KEYS = "abcdefgh";
 const n = v => (v == null ? null : Number(v).toLocaleString("ko-KR"));
@@ -35,7 +35,7 @@ ${(P.sources || []).join("\n") || "(없음)"}
 
 ## 레퍼런스
 ${refTable(P)}
-
+${raNote(P)}
 ## 규칙
 - 공식은 정확히 10개. 각 공식은 [이름, 수식, 근거]. 수식은 "훅 = [대상] + [숫자] (0–2초)"처럼 빈칸을 대괄호로 둔 틀. 근거는 레퍼런스에서 실제로 본 것을 쓰고 끝에 장면 번호를 (${refs.length > 1 ? "A#1·2" : "#1·2"}) 형식으로 붙입니다.
 - 마지막 공식 하나는 리듬(길이 × 컷 길이 × 말 속도 × 자막 방식)입니다.
@@ -57,7 +57,7 @@ ${refTable(P)}
 - 팔로우 이유(follow): 레퍼런스 계정은 조회 수에 비해 팔로워 전환이 좋습니다 — "이 계정을 팔로우하면 계속 도움이 된다"는 판단을 주기 때문입니다. 이 릴스 하나로 끝나지 않는, 계정이 꾸준히 주는 것을 한 줄 약속으로 씁니다(예: "매주 월요일 공시 한 장 요약"). 마지막 cta 문장과 캡션, 고정댓글에 이 약속을 넣습니다.
 - 게시 글: title(릴스 제목, 30자 이내, 표지 문구와 다른 표현), caption(설명: 첫 줄에 핵심 숫자나 질문 → 본문 3~5줄 요약 → 팔로우 이유 → 프로필 규칙의 안내 문구), hashtags(5~8개), pinned(고정댓글: 댓글을 쓰게 만드는 질문 하나 + 팔로우 이유). 레퍼런스 캡션의 구조를 참고하되 문장은 새로 씁니다.
 - 공식 10 가운데 하나는 표지·첫 화면 후킹, 하나는 팔로우 전환에 관한 것이어야 합니다.
-- 각 문장의 scene은 hook(큰 질문) / number(숫자 하나 강조) / compare(두 값 비교) / list(항목 2~4개) / quote(인용·설명 한 줄) / cta(저장·팔로우) 중 하나이고, data에 그 장면에 띄울 값을 넣습니다.
+- 각 문장의 scene은 hook(큰 질문) / number(숫자 하나 강조) / date(날짜·기한 하나: data.big에 날짜 숫자, data.sub에 "12월 · 수" 같은 월·요일, data.items에 [["",할 일]] 1~3개) / compare(두 값 비교) / list(항목 2~4개) / quote(인용·설명 한 줄) / cta(저장·팔로우) 중 하나이고, data에 그 장면에 띄울 값을 넣습니다.
 
 ## 출력 형식
 {"cast":null,"castWhy":"","need":[],
@@ -86,12 +86,17 @@ function check(j, P) {
   return null;
 }
 
-export async function analyze(dir, profile, log) {
+// 레퍼런스 받기·컷·받아쓰기. 같은 링크를 이미 받았으면 다시 받지 않는다.
+export async function ingest(dir, log) {
   const pf = path.join(dir, "project.json");
   const P = readJ(pf);
+  const old = { vids: P.vids || {}, an: P.ref_an || {}, m: P.metrics || {} };
   P.vids = {}; P.ref_an = {}; P.metrics = {};
+  for (const [k, v] of Object.entries(old.vids)) if (v.role == "out") { P.vids[k] = v; if (old.m[k]) P.metrics[k] = old.m[k]; }
   for (let i = 0; i < P.links.length; i++) {
     const k = KEYS[i], rd = path.join(dir, "refs", k);
+    const had = Object.keys(old.vids).find(x => old.vids[x].role == "ref" && old.vids[x].link == P.links[i] && x == k && old.an[x] && existsSync(path.join(rd, "reference.mp4")));
+    if (had) { P.vids[k] = old.vids[k]; P.ref_an[k] = old.an[k]; P.metrics[k] = old.m[k]; continue; }
     log(`레퍼런스 ${P.links.length > 1 ? k.toUpperCase() + " " : ""}받는 중…`);
     const r = await fetchRef(P.links[i], rd);
     const a = await analyzeVideo(r.file, rd, s => log(`레퍼런스 ${P.links.length > 1 ? k.toUpperCase() + " " : ""}${s}`));
@@ -102,6 +107,19 @@ export async function analyze(dir, profile, log) {
     P.metrics[k] = a.m;
     writeJ(pf, P);
   }
+  writeJ(pf, P);
+}
+
+// 정밀 분석 결과가 있으면 기획에 넘긴다
+function raNote(P) {
+  const out = Object.entries(P.ra || {}).map(([k, r]) => `### 레퍼런스 ${k.toUpperCase()} 정밀 분석\n성과 판정: ${r.verdict?.label || "-"} — ${r.verdict?.text || ""}\n첫 3초: ${(r.hook?.beats || []).map(b => `${b.t}s ${b.what}`).join(" → ")}\n쓰인 공식: ${(r.formulas || []).map(f => `${f.n}번(${f.how})`).join(" / ")}\n형식: ${(r.format?.types || []).join("+")}번 · ${r.format?.goal || ""}\n디자인에서 가져올 것: ${(r.design?.take || []).join(" / ")}\n디자인에서 뺄 것: ${(r.design?.drop || []).join(" / ")}\n표지 공식: ${r.thumb?.formula || ""} · 가져올 것: ${(r.thumb?.take || []).join(" / ")}`);
+  return out.length ? `\n## 정밀 분석 (분석 탭에서 한 것 — 이 결과를 우선합니다)\n${out.join("\n\n")}\n` : "";
+}
+
+export async function analyze(dir, profile, log) {
+  const pf = path.join(dir, "project.json");
+  await ingest(dir, log);
+  const P = readJ(pf);
   log("성공 공식 10개와 기획안 쓰는 중…");
   const j = await askJSON({ dir, name: "plan", prompt: prompt(P, profile), check: x => check(x, P), log });
 

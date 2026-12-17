@@ -28,7 +28,7 @@ function startJob(id, step, fn) {
   const log = m => { job.logs.push(m); writeJ(jf, job); console.log(`[${id}] ${m}`); };
   running.add(id); writeJ(jf, job);
   fn(log).then(() => { job.state = "done"; }, e => { job.state = "error"; job.error = e.message; console.error(e);
-    const p = readJ(path.join(pdir(id), "project.json")); if (p) { p.state = step == "analyze" ? "new" : "planned"; save(p); } })
+    const p = readJ(path.join(pdir(id), "project.json")); if (p && (step == "analyze" || step == "render")) { p.state = step == "analyze" ? "new" : "planned"; save(p); } })
     .finally(() => { running.delete(id); writeJ(jf, job); });
 }
 // 서버가 꺼졌다 켜지면 돌던 작업은 멈춘 것으로 표시
@@ -45,7 +45,8 @@ const api = {
     save(p); return { project: { ...p, sub: subOf(p) } }; },
   "POST /api/update": b => { const p = load(b.id); for (const k of ["links", "materials", "info", "profile"]) if (b[k] !== undefined) p[k] = b[k];
     if (b.cast && typeof b.cast == "object") p.cast = Object.keys(b.cast).length ? b.cast : null;
-    if (Number.isInteger(b.cover) && p.covers?.[b.cover]) p.cover = p.covers[b.cover];
+    if (Number.isInteger(b.cover) && p.covers?.[b.cover]) { p.cover = p.covers[b.cover]; if (p.coverFiles?.[b.cover]) p.coverFile = p.coverFiles[b.cover]; }
+    if (b.perf && typeof b.perf == "object") p.perf = { ...(p.perf || {}), ...b.perf };
     for (const k of ["title", "caption", "pinned"]) if (typeof b[k] == "string") p[k] = b[k];
     // 고친 대본 저장
     if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan?.[i] && l) { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; } });
@@ -61,12 +62,26 @@ const api = {
     p.state = "analyzing"; save(p);
     const { analyze } = await import("./pipeline/analyze.mjs");
     startJob(p.id, "analyze", log => analyze(pdir(p.id), profiles().find(x => x.id == p.profile), log)); return { ok: true }; },
+  "POST /api/refan": async b => { const p = load(b.id);
+    if (b.links) p.links = b.links; if (b.perf && typeof b.perf == "object") p.perf = { ...(p.perf || {}), ...b.perf };
+    if (!p.links.length) throw new Error("레퍼런스 링크를 넣어 주세요"); save(p);
+    const { refan } = await import("./pipeline/refan.mjs");
+    startJob(p.id, "refan", log => refan(pdir(p.id), log)); return { ok: true }; },
+  "POST /api/thumbs": async b => { const p = load(b.id);
+    if (Array.isArray(b.covers)) { p.covers = b.covers.filter(c => c && (c.l1 || c.l2)).map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "" })); }
+    if (typeof b.bg == "string") p.coverBg = b.bg;
+    if (Number.isInteger(b.cover) && p.covers?.[b.cover]) p.cover = p.covers[b.cover]; else if (p.covers?.length && !p.covers.some(c => c.l1 == p.cover?.l1 && c.l2 == p.cover?.l2)) p.cover = p.covers[0];
+    save(p);
+    const { thumbs } = await import("./pipeline/thumbs.mjs");
+    startJob(p.id, "thumbs", log => thumbs(pdir(p.id), profiles().find(x => x.id == p.profile), log)); return { ok: true }; },
+  "GET /api/theory": async () => { const { THEORY } = await import("./pipeline/refan.mjs"); return THEORY; },
   "POST /api/render": async b => { const p = load(b.id);
     if (!(p.plan || []).length) throw new Error("먼저 기획하기로 기획안을 만들어 주세요");
     if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan[i] && l) { p.plan[i].line = l; p.pairs[i][3][1] = l; } });
     p.state = "rendering"; save(p);
     let mod; try { mod = await import("./pipeline/produce.mjs"); } catch (e) { p.state = "planned"; save(p); throw new Error("영상 제작 기능을 불러오지 못했어요: " + e.message); }
-    startJob(p.id, "render", log => mod.produce(pdir(p.id), profiles().find(x => x.id == p.profile), log)); return { ok: true }; },
+    startJob(p.id, "render", async log => { const pr = profiles().find(x => x.id == p.profile); await mod.produce(pdir(p.id), pr, log);
+      const q = load(p.id); if (q.covers?.length) { const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); } }); return { ok: true }; },
   "GET /api/assets": async q => { const lib = await import("./pipeline/assets.mjs"); return { assets: lib.find(q.q || "", q.kind || "").slice(0, 60).map(a => ({ ...a, ok: lib.licensed(a) })) }; },
   "POST /api/asset-use": async b => { const lib = await import("./pipeline/assets.mjs"); const p = load(b.id), name = lib.use(b.asset, pdir(p.id), p.id);
     if (!p.sources.includes(name)) p.sources.push(name); save(p); return { name }; },

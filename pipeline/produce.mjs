@@ -7,6 +7,7 @@ import { askJSON } from "./ai.mjs";
 import { refTable } from "./analyze.mjs";
 import { duration, frames, lufs } from "./media.mjs";
 import { must, readJ, writeJ, pad } from "./util.mjs";
+import { coverBg, coverScene } from "./thumbs.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = createRequire(import.meta.url)("playwright-core");   // 상위 폴더(benchmarketing)의 node_modules 사용
@@ -78,7 +79,8 @@ export async function produce(dir, profile, log) {
       words.push(...ws); U.at = t; turns.push({ s: +t.toFixed(2), e: +(t + d + TURN_GAP).toFixed(2), speaker: U.speaker, expr: U.expr });
       t += d + TURN_GAP; }
     t += GAP - TURN_GAP;
-    scenes.push({ scene: P.plan[i].scene || "quote", data: P.plan[i].data || { big: lines[i] }, speaker: turns[0]?.speaker || null, expr: turns[0]?.expr || "neutral", turns, react: P.plan[i].react || {}, start, speak: [t0, t - GAP], words });
+    scenes.push({ scene: P.plan[i].scene || "quote", data: P.plan[i].data || { big: lines[i] }, speaker: turns[0]?.speaker || null, expr: turns[0]?.expr || "neutral", turns, react: P.plan[i].react || {}, start, speak: [t0, t - GAP], words,
+      marks: [...String(P.plan[i].line || "").matchAll(/<mark>(.*?)<\/mark>/g)].map(m => m[1].replace(/<[^>]+>/g, "")) });
   }
   const dur = +(t + 0.6).toFixed(2);
   scenes.forEach((s, i) => s.end = scenes[i + 1]?.start ?? dur);
@@ -103,7 +105,7 @@ export async function produce(dir, profile, log) {
     await page.goto(pathToFileURL(path.join(here, "scene", "scene.html")).href);
     await page.evaluate(() => document.fonts.ready);
     const shot = async (tt, f) => { await page.evaluate(x => window.seek(x), tt); await page.screenshot({ path: f, clip: { x: 0, y: 0, width: W, height: H }, type: "jpeg", quality: 92 }); };
-    if (P.cover) { await page.evaluate(d => window.setup(d), { ...data, cover: true, dur: 1, scenes: [{ scene: "hook", start: 0, end: 1, data: { label: P.cover.band, big: P.cover.l1, sub: P.cover.l2 }, words: [] }] });
+    if (P.cover) { await page.evaluate(d => window.setup(d), { ...data, cover: true, dur: 1, scenes: [coverScene(P.cover, coverBg(P, dir))] });
       await shot(0.5, path.join(out, "cover.jpg")); P.coverFile = `/work/${P.id}/out/cover.jpg`; }
     await page.evaluate(d => window.setup(d), data);
     const n = Math.round(dur * FPS);

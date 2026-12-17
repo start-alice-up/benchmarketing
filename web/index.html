@@ -38,7 +38,9 @@
 <nav id="nav">
   <a href="#home" data-r="home"><span translate="no" class="notranslate ms">home</span><em>홈</em></a>
   <a href="#source" data-r="source"><span translate="no" class="notranslate ms">add_link</span><em>소재</em></a>
+  <a href="#analysis" data-r="analysis"><span translate="no" class="notranslate ms">frame_inspect</span><em>분석</em></a>
   <a href="#plan" data-r="plan"><span translate="no" class="notranslate ms">article</span><em>기획</em></a>
+  <a href="#thumb" data-r="thumb"><span translate="no" class="notranslate ms">image</span><em>썸네일</em></a>
   <a href="#result" data-r="result"><span translate="no" class="notranslate ms">smart_display</span><em>결과</em></a>
   <a href="#report" data-r="report"><span translate="no" class="notranslate ms">bar_chart</span><em>보고서</em></a>
   <a href="#publish" data-r="publish"><span translate="no" class="notranslate ms">campaign</span><em>게시</em></a>
@@ -78,6 +80,42 @@
   </section>
 
   <!-- 기획 -->
+  <section class="page" id="p-analysis">
+    <div class="ph"><h1>분석</h1><div class="chips" id="anRefs"></div><div class="grow"></div>
+      <button class="btn fill" onclick="startRefan()"><span translate="no" class="notranslate ms">frame_inspect</span>분석</button></div>
+    <div class="tabs" id="anTabs">
+      <button data-t="over" class="on">개요</button><button data-t="hook">0–3초</button><button data-t="time">타임라인</button><button data-t="design">디자인</button><button data-t="theory">이론</button>
+    </div>
+    <div class="anwrap">
+      <div class="anmain">
+        <div data-tab="over"><div id="anPerf"></div><div id="anOver"></div></div>
+        <div data-tab="hook" hidden><div id="anHook"></div></div>
+        <div data-tab="time" hidden><div id="anTime"></div></div>
+        <div data-tab="design" hidden><div id="anDesign"></div></div>
+        <div data-tab="theory" hidden><div id="anTheory"></div></div>
+      </div>
+      <aside class="anside card" id="anSide" hidden>
+        <video id="anV" playsinline controls preload="metadata"></video>
+        <div class="scrub">
+          <button class="ib s" title="-0.1" onclick="anStep(-0.1)"><span translate="no" class="notranslate ms">keyboard_double_arrow_left</span></button>
+          <button class="ib s" title="-0.01" onclick="anStep(-0.01)"><span translate="no" class="notranslate ms">chevron_left</span></button>
+          <input class="in" id="anT" type="number" step="0.01" min="0" value="0.00" onchange="anSeek(+this.value)">
+          <button class="ib s" title="+0.01" onclick="anStep(0.01)"><span translate="no" class="notranslate ms">chevron_right</span></button>
+          <button class="ib s" title="+0.1" onclick="anStep(0.1)"><span translate="no" class="notranslate ms">keyboard_double_arrow_right</span></button>
+        </div>
+        <div class="ruler" id="anRuler"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="page" id="p-thumb">
+    <div class="ph"><h1>썸네일</h1><div class="grow"></div>
+      <select class="in" id="thBg" style="width:220px" onchange="thDirty()"></select>
+      <button class="btn" onclick="thAdd()"><span translate="no" class="notranslate ms">add</span>추가</button>
+      <button class="btn fill" onclick="makeThumbs()"><span translate="no" class="notranslate ms">image</span>제작</button></div>
+    <div class="thwrap"><div id="thRef"></div><div id="thMine" class="thmine"></div></div>
+  </section>
+
   <section class="page" id="p-plan">
     <div class="ph"><h1>기획</h1><div class="grow"></div>
       <button class="btn" id="editBtn" onclick="editPlan()"><span translate="no" class="notranslate ms">edit</span>수정</button>
