@@ -438,10 +438,10 @@ let VOICES = null, VC_AUDIO = null;
 const vcNow = () => VOICES?.voices.find(v => v.id == (P?.voice || VOICES.default)) || VOICES?.voices[0];
 async function drawVoice() { if (!VOICES) { try { VOICES = await api("/api/voices"); } catch (e) { VOICES = { voices: [] }; } }
   const v = vcNow(); $("vcSel").innerHTML = opt(VOICES.voices.map(x => [x.id, x.name + (x.id == VOICES.default ? " · 기본" : "")]), v?.id || "");
-  $("vcSpeed").innerHTML = opt([0.9, 1, 1.05, 1.1, 1.15, 1.2, 1.3].map(x => [String(x), x + "배"]), String(P?.speed || v?.speed || 1.1));
+  $("vcSpeed").hidden = v?.engine == "google"; $("vcSpeed").innerHTML = opt([0.9, 1, 1.05, 1.1, 1.15, 1.2, 1.3].map(x => [String(x), x + "배"]), String(P?.speed || v?.speed || 1.1));
   }
 async function saveVoice() { const id = $("vcSel").value, ch = id != (P.voice || VOICES.default); P.voice = id == VOICES.default ? "" : id;
   if (ch) { P.speed = undefined; } else P.speed = +$("vcSpeed").value;
   try { await api("/api/update", { id: P.id, voice: P.voice, speed: P.speed ?? null }); toast("저장됨"); } catch (e) { toast(e.message); } drawVoice(); }
-function playVoice() { const v = vcNow(); if (!v) return; if (VC_AUDIO) { VC_AUDIO.pause(); const same = VC_AUDIO._id == v.id; VC_AUDIO = null; if (same) return; }
+function playVoice() { const v = vcNow(); if (!v) return; if (!v.sample && !v.ref) return toast("견본 없음"); if (VC_AUDIO) { VC_AUDIO.pause(); const same = VC_AUDIO._id == v.id; VC_AUDIO = null; if (same) return; }
   VC_AUDIO = new Audio(v.sample || v.ref); VC_AUDIO._id = v.id; VC_AUDIO.onended = () => VC_AUDIO = null; VC_AUDIO.play(); }

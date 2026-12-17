@@ -42,7 +42,7 @@ const api = {
   "GET /api/profiles": () => ({ profiles: profiles() }),
   "GET /api/voices": () => { const c = readJ(path.join(ROOT, "voices.json"), { list: [] }), d = id => path.join(ROOT, "voice", "voices", id);
     const txt = id => { try { return readFileSync(path.join(d(id), "ref.txt"), "utf8").trim(); } catch { return ""; } };
-    return { default: c.default, voices: (c.list || []).filter(v => existsSync(path.join(d(v.id), "ref.wav"))).map(v => ({ ...v, ref: `/voice/voices/${v.id}/ref.wav`, text: txt(v.id), sample: existsSync(path.join(ROOT, "voice", "samples", `voice_${v.id}.mp3`)) ? `/voice/samples/voice_${v.id}.mp3` : null })) }; },
+    return { default: c.default, voices: (c.list || []).filter(v => v.engine == "google" || existsSync(path.join(d(v.id), "ref.wav"))).map(v => ({ ...v, ref: v.engine == "google" ? null : `/voice/voices/${v.id}/ref.wav`, text: txt(v.id), sample: existsSync(path.join(ROOT, "voice", "samples", `voice_${v.id}.mp3`)) ? `/voice/samples/voice_${v.id}.mp3` : null })) }; },
   "POST /api/new": () => { const id = "p" + Date.now().toString(36); mkdirSync(pdir(id), { recursive: true });
     const p = { id, name: "새 작업 " + today(), created: today(), ts: Date.now(), state: "new", profile: profiles()[0]?.id || "", links: [], materials: [], info: "", sources: [], vids: {} };
     save(p); return { project: { ...p, sub: subOf(p) } }; },

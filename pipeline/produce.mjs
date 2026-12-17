@@ -70,10 +70,19 @@ export async function produce(dir, profile, log) {
   const edge = () => must("python", [path.join(here, "tts.py"), path.join(out, "lines.json"), path.join(out, "tts"), profile?.voice || "ko-KR-SunHiNeural", profile?.rate || "+25%"], { timeout: 300000 });
   // 음성 엔진: GPT-SoVITS(참조 음성의 목소리·억양을 따라 읽음)가 설치돼 있으면 그것, 아니면 edge-tts. profile.tts = "edge" 로 강제할 수 있다.
   let gsSpeed = 1.1; const root = path.join(here, ".."), gsPy = path.join(root, "tools", "gsv", "Scripts", "python.exe");
-  if (profile?.tts != "edge" && existsSync(gsPy) && !cast[units.find(u => u.speaker)?.speaker]) {
+  // 구글 음성(Gemini TTS): voices.json 에서 engine 이 google 인 목소리. 대본 전체를 한 번에 읽혀 문장마다 자른다.
+  const vcAll = readJ(path.join(root, "voices.json"), { list: [] }), pick = (vcAll.list || []).find(x => x.id == (P.voice || profile?.voiceId || vcAll.default));
+  let made = false;
+  if (profile?.tts != "edge" && pick?.engine == "google" && !units.some(u => u.speaker)) {
+    log(`목소리: ${pick.name}`);
+    try { const r = await must("python", [path.join(here, "tts_google.py"), path.join(out, "lines.json"), path.join(out, "tts"), pick.voice || "Kore", pick.model || "", pick.style || profile?.voiceStyle || ""], { timeout: 900000 }); made = true;
+      const used = readJ(path.join(out, "tts", "check.json"), {}); if (used.engine) log(`음성 모델: ${used.engine} · 일치 ${used.score}`); }
+    catch (e) { log("구글 음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
+  }
+  if (made) {} else if (profile?.tts != "edge" && existsSync(gsPy) && !cast[units.find(u => u.speaker)?.speaker]) {
     // 참조 음성: voice/ref.wav + voice/ref.txt(직접 녹음). 없으면 기본 목소리로 한 문장을 만들어 참조로 쓴다.
     // 목소리: 작업에서 고른 것 → 프로필 → voices.json 의 기본값. voice/voices/<이름>/ref.wav + ref.txt
-    const vc = readJ(path.join(root, "voices.json"), { list: [] }), vid = [P.voice, profile?.voiceId, vc.default].find(v => v && existsSync(path.join(root, "voice", "voices", v, "ref.wav")));
+    const vc = readJ(path.join(root, "voices.json"), { list: [] }), vid = [P.voice, profile?.voiceId, vc.default, "host"].find(v => v && existsSync(path.join(root, "voice", "voices", v, "ref.wav")));
     const ve = (vc.list || []).find(x => x.id == vid) || {}; gsSpeed = P.speed || ve.speed || profile?.speed || 1.1;
     let ref = path.join(root, "voice", vid ? "voices/" + vid : ".", "ref.wav"), refTxt = path.join(root, "voice", vid ? "voices/" + vid : ".", "ref.txt");
     log(`목소리: ${ve.name || vid || "기본"} · ${gsSpeed}배`);

@@ -25,7 +25,9 @@
 
 ## 음성
 
-- 엔진은 GPT-SoVITS(`tools/gs` + `tools/gsv`, `pipeline/tts_gs.py`). 참조 음성의 목소리·억양을 따라 읽는다. 실패하면 edge-tts로 만든다.
+- 기본 엔진은 구글 Gemini 음성(`pipeline/tts_google.py`, 키는 환경 변수 `GEMINI_API_KEY`). 대본 전체를 한 번에 읽혀 문장마다 자른다. 무료 한도는 모델마다 하루 요청 수로 걸리고(가장 좋은 `gemini-3.8-flash-tts`는 하루 10번), 차면 다음 모델로 자동으로 넘어간다. 시험 삼아 여러 번 부르지 않는다.
+- 말투 지시는 `voices.json`의 `style`(영어 지시문). 지시문 뒤에 `#### TRANSCRIPT`로 대본을 나눠야 지시문을 소리 내어 읽지 않는다.
+- 구글이 실패하면 GPT-SoVITS(`tools/gs` + `tools/gsv`, `pipeline/tts_gs.py`). 참조 음성의 목소리·억양을 따라 읽는다. 실패하면 edge-tts로 만든다.
 - 목소리는 `voices.json`에 등록한다. 기본값은 `host`(설명자). 음성 파일은 `voice/voices/<이름>/ref.wav`(3~10초) + `ref.txt`(그 대본)이고 저장소에는 올리지 않는다.
 - 작업마다 기획 화면에서 목소리와 속도를 바꿀 수 있다(`POST /api/update {voice, speed}`). 새 목소리는 폴더를 만들고 `voices.json`에 한 줄 추가한다.
 - 학습한 모델이 있으면 `voice/gpt.ckpt`, `voice/sovits.pth`로 두면 자동으로 쓴다.

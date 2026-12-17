@@ -1,6 +1,36 @@
 {
- "default": "host",
+ "default": "g-kore",
  "list": [
+  {
+   "id": "g-kore",
+   "name": "구글 Kore (여)",
+   "engine": "google",
+   "voice": "Kore"
+  },
+  {
+   "id": "g-leda",
+   "name": "구글 Leda (여)",
+   "engine": "google",
+   "voice": "Leda"
+  },
+  {
+   "id": "g-zephyr",
+   "name": "구글 Zephyr (여)",
+   "engine": "google",
+   "voice": "Zephyr"
+  },
+  {
+   "id": "g-puck",
+   "name": "구글 Puck (남)",
+   "engine": "google",
+   "voice": "Puck"
+  },
+  {
+   "id": "g-charon",
+   "name": "구글 Charon (남)",
+   "engine": "google",
+   "voice": "Charon"
+  },
   {
    "id": "host",
    "name": "설명자",
