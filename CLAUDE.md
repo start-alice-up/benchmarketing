@@ -23,6 +23,15 @@
 - 분석 결과(가져올 것·뺄 것·표지 공식)는 기획(`/api/analyze`)에 자동으로 넘어간다. 분석을 먼저 하고 기획한다.
 - 썸네일 탭(`POST /api/thumbs {id, covers, bg}`): 표지 문구 후보를 전부 그려 고른다. 글자는 화면 가운데 높이에 크게(프로필 격자에서 잘리지 않게).
 
+## 음성
+
+- 엔진은 GPT-SoVITS(`tools/gs` + `tools/gsv`, `pipeline/tts_gs.py`). 참조 음성의 목소리·억양을 따라 읽는다. 실패하면 edge-tts로 만든다.
+- 참조 음성: `voice/ref.wav`(3~10초) + `voice/ref.txt`(그 대본). 없으면 `voice/_default/`의 기계 음성을 쓴다.
+- 학습한 모델이 있으면 `voice/gpt.ckpt`, `voice/sovits.pth`로 두면 자동으로 쓴다.
+- 프로필에서 `speed`(기본 1.1), `gsModel`(기본 v5turbo), `tts: "edge"`(예전 엔진 강제)를 줄 수 있다.
+- 숫자·약어는 `pipeline/ko_text.py`의 `speakable()`이 한글 읽기로 바꾼다. 잘못 읽는 말은 거기 `WORDS`에 추가한다.
+- 파이토치는 2.6(cu124) 고정. 그래픽 드라이버가 오래돼 최신판은 그래픽카드를 못 잡는다.
+
 ## 기획 원칙
 
 - 캐릭터는 기본으로 쓰지 않는다. 두 입장이 맞서는 구도가 아니면 전달이 안 될 때만 쓴다.
