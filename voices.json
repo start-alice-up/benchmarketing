@@ -1,0 +1,25 @@
+{
+ "default": "host",
+ "list": [
+  {
+   "id": "host",
+   "name": "설명자",
+   "speed": 1.1
+  },
+  {
+   "id": "host1",
+   "name": "낮은 남성",
+   "speed": 1.1
+  },
+  {
+   "id": "guest",
+   "name": "질문자",
+   "speed": 1.0
+  },
+  {
+   "id": "me",
+   "name": "내 목소리",
+   "speed": 1.1
+  }
+ ]
+}

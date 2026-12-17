@@ -69,17 +69,21 @@ export async function produce(dir, profile, log) {
   writeFileSync(path.join(out, "lines.json"), JSON.stringify(units));
   const edge = () => must("python", [path.join(here, "tts.py"), path.join(out, "lines.json"), path.join(out, "tts"), profile?.voice || "ko-KR-SunHiNeural", profile?.rate || "+25%"], { timeout: 300000 });
   // 음성 엔진: GPT-SoVITS(참조 음성의 목소리·억양을 따라 읽음)가 설치돼 있으면 그것, 아니면 edge-tts. profile.tts = "edge" 로 강제할 수 있다.
-  const root = path.join(here, ".."), gsPy = path.join(root, "tools", "gsv", "Scripts", "python.exe");
+  let gsSpeed = 1.1; const root = path.join(here, ".."), gsPy = path.join(root, "tools", "gsv", "Scripts", "python.exe");
   if (profile?.tts != "edge" && existsSync(gsPy) && !cast[units.find(u => u.speaker)?.speaker]) {
     // 참조 음성: voice/ref.wav + voice/ref.txt(직접 녹음). 없으면 기본 목소리로 한 문장을 만들어 참조로 쓴다.
-    let ref = path.join(root, "voice", "ref.wav"), refTxt = path.join(root, "voice", "ref.txt");
+    // 목소리: 작업에서 고른 것 → 프로필 → voices.json 의 기본값. voice/voices/<이름>/ref.wav + ref.txt
+    const vc = readJ(path.join(root, "voices.json"), { list: [] }), vid = [P.voice, profile?.voiceId, vc.default].find(v => v && existsSync(path.join(root, "voice", "voices", v, "ref.wav")));
+    const ve = (vc.list || []).find(x => x.id == vid) || {}; gsSpeed = P.speed || ve.speed || profile?.speed || 1.1;
+    let ref = path.join(root, "voice", vid ? "voices/" + vid : ".", "ref.wav"), refTxt = path.join(root, "voice", vid ? "voices/" + vid : ".", "ref.txt");
+    log(`목소리: ${ve.name || vid || "기본"} · ${gsSpeed}배`);
     if (!existsSync(ref) || !existsSync(refTxt)) {
       const dd = path.join(root, "voice", "_default"); ref = path.join(dd, "ref.wav"); refTxt = path.join(dd, "ref.txt");
       if (!existsSync(ref)) { mkdirSync(dd, { recursive: true }); const say = "기본은 매주 일억 토큰 무료예요. 초대 코드를 넣으면 한 번에 더 받아요.";
         writeFileSync(path.join(dd, "l.json"), JSON.stringify([say])); writeFileSync(refTxt, say);
         await must("python", [path.join(here, "tts.py"), path.join(dd, "l.json"), dd, profile?.voice || "ko-KR-SunHiNeural", "+10%"], { timeout: 120000 });
         await must("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(dd, "line_00.mp3"), "-ar", "32000", "-ac", "1", ref]); } }
-    try { await must(gsPy, [path.join(here, "tts_gs.py"), path.join(out, "lines.json"), path.join(out, "tts"), ref, refTxt, String(profile?.speed || 1.1), profile?.gsModel || "v5turbo"], { timeout: 900000, env: { ...process.env, PYTHONIOENCODING: "utf-8" } }); }
+    try { await must(gsPy, [path.join(here, "tts_gs.py"), path.join(out, "lines.json"), path.join(out, "tts"), ref, refTxt, String(gsSpeed), profile?.gsModel || "v5turbo"], { timeout: 900000, env: { ...process.env, PYTHONIOENCODING: "utf-8" } }); }
     catch (e) { log("GPT-SoVITS 실패 → 기본 음성으로 만듭니다: " + String(e.message || e).slice(-200)); await edge(); }
   } else await edge();
   const tim = readJ(path.join(out, "tts", "timings.json"), []);

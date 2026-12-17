@@ -1,7 +1,7 @@
 // 릴스 제작기 서버: 화면(web/) + 작업 폴더(work/) + /api
 // 실행: node server.mjs  →  http://localhost:4710
 import http from "node:http";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJ, writeJ } from "./pipeline/util.mjs";
@@ -40,6 +40,9 @@ const api = {
       dur: Object.values(p.vids || {}).find(v => v.role == "out")?.dur || null, score: p.state == "done" ? p.score || null : null })) }),
   "GET /api/project": q => { const p = load(q.id); return { project: { ...p, sub: subOf(p) }, job: jobOf(q.id) }; },
   "GET /api/profiles": () => ({ profiles: profiles() }),
+  "GET /api/voices": () => { const c = readJ(path.join(ROOT, "voices.json"), { list: [] }), d = id => path.join(ROOT, "voice", "voices", id);
+    const txt = id => { try { return readFileSync(path.join(d(id), "ref.txt"), "utf8").trim(); } catch { return ""; } };
+    return { default: c.default, voices: (c.list || []).filter(v => existsSync(path.join(d(v.id), "ref.wav"))).map(v => ({ ...v, ref: `/voice/voices/${v.id}/ref.wav`, text: txt(v.id), sample: existsSync(path.join(ROOT, "voice", "samples", `voice_${v.id}.mp3`)) ? `/voice/samples/voice_${v.id}.mp3` : null })) }; },
   "POST /api/new": () => { const id = "p" + Date.now().toString(36); mkdirSync(pdir(id), { recursive: true });
     const p = { id, name: "새 작업 " + today(), created: today(), ts: Date.now(), state: "new", profile: profiles()[0]?.id || "", links: [], materials: [], info: "", sources: [], vids: {} };
     save(p); return { project: { ...p, sub: subOf(p) } }; },
@@ -53,6 +56,7 @@ const api = {
     if (Array.isArray(b.covers)) { p.covers = b.covers.map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "" }));
       p.cover = p.covers[Number.isInteger(b.cover) ? b.cover : 0] || p.cover; p.coverFiles = []; }
     if (typeof b.coverBg == "string") p.coverBg = b.coverBg;
+    if (typeof b.voice == "string") p.voice = b.voice || undefined; if (b.speed !== undefined) p.speed = b.speed ? Math.min(1.4, Math.max(0.8, +b.speed)) : undefined;
     for (const k of ["title", "caption", "pinned"]) if (typeof b[k] == "string") p[k] = b[k];
     // 고친 대본 저장
     if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan?.[i] && l) { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; } });
@@ -122,6 +126,7 @@ http.createServer(async (req, res) => {
     }
     if (p.startsWith("/work/")) return sendFile(req, res, WORK, p.slice(6));
     if (p == "/chars.js") return sendFile(req, res, path.join(ROOT, "pipeline", "scene"), "chars.js");
+    if (p.startsWith("/voice/")) return sendFile(req, res, path.join(ROOT, "voice"), p.slice(7));
     if (p.startsWith("/assets/")) return sendFile(req, res, path.join(ROOT, "assets"), p.slice(8));
     if (p.startsWith("/profiles/")) return sendFile(req, res, PROFILES, p.slice(10));
     return sendFile(req, res, WEB, p == "/" ? "index.html" : p.slice(1));

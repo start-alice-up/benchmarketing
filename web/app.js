@@ -115,7 +115,7 @@ function render() {
   ["refList", "srcs", "result", "fbList", "formula", "pairs", "finalScript", "resScript", "f10", "plan", "unv", "kitBox", "cast", "timeline", "score", "note", "fbFilter", "hook"].forEach(id => $(id).innerHTML = "");
   $("finalMeta").textContent = ""; $("dlBtn").hidden = true; $("tlCard").hidden = true; $("rsCard").hidden = true;
   if (!P) return route();
-  drawAnalysis(); drawThumb();
+  drawAnalysis(); drawThumb(); drawVoice();
   const V = P.vids || {}, refs = refKeys(), out = outKey(), lock = P.state != "new";
 
   // 소재
@@ -431,3 +431,17 @@ function drawThumb() {
       <input class="in" data-f="band" value="${esc(c.band || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l1" value="${esc(c.l1 || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l2" value="${esc(c.l2 || "")}" oninput="thEdit(${i})">
       ${c.why ? `<small>${esc(c.why)}</small>` : ""}</div></div>`).join("") || '<div class="empty">없음</div>';
 }
+
+
+// ── 목소리 ──
+let VOICES = null, VC_AUDIO = null;
+const vcNow = () => VOICES?.voices.find(v => v.id == (P?.voice || VOICES.default)) || VOICES?.voices[0];
+async function drawVoice() { if (!VOICES) { try { VOICES = await api("/api/voices"); } catch (e) { VOICES = { voices: [] }; } }
+  const v = vcNow(); $("vcSel").innerHTML = opt(VOICES.voices.map(x => [x.id, x.name + (x.id == VOICES.default ? " · 기본" : "")]), v?.id || "");
+  $("vcSpeed").innerHTML = opt([0.9, 1, 1.05, 1.1, 1.15, 1.2, 1.3].map(x => [String(x), x + "배"]), String(P?.speed || v?.speed || 1.1));
+  }
+async function saveVoice() { const id = $("vcSel").value, ch = id != (P.voice || VOICES.default); P.voice = id == VOICES.default ? "" : id;
+  if (ch) { P.speed = undefined; } else P.speed = +$("vcSpeed").value;
+  try { await api("/api/update", { id: P.id, voice: P.voice, speed: P.speed ?? null }); toast("저장됨"); } catch (e) { toast(e.message); } drawVoice(); }
+function playVoice() { const v = vcNow(); if (!v) return; if (VC_AUDIO) { VC_AUDIO.pause(); const same = VC_AUDIO._id == v.id; VC_AUDIO = null; if (same) return; }
+  VC_AUDIO = new Audio(v.sample || v.ref); VC_AUDIO._id = v.id; VC_AUDIO.onended = () => VC_AUDIO = null; VC_AUDIO.play(); }

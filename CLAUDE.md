@@ -26,7 +26,8 @@
 ## 음성
 
 - 엔진은 GPT-SoVITS(`tools/gs` + `tools/gsv`, `pipeline/tts_gs.py`). 참조 음성의 목소리·억양을 따라 읽는다. 실패하면 edge-tts로 만든다.
-- 참조 음성: `voice/ref.wav`(3~10초) + `voice/ref.txt`(그 대본). 없으면 `voice/_default/`의 기계 음성을 쓴다.
+- 목소리는 `voices.json`에 등록한다. 기본값은 `host`(설명자). 음성 파일은 `voice/voices/<이름>/ref.wav`(3~10초) + `ref.txt`(그 대본)이고 저장소에는 올리지 않는다.
+- 작업마다 기획 화면에서 목소리와 속도를 바꿀 수 있다(`POST /api/update {voice, speed}`). 새 목소리는 폴더를 만들고 `voices.json`에 한 줄 추가한다.
 - 학습한 모델이 있으면 `voice/gpt.ckpt`, `voice/sovits.pth`로 두면 자동으로 쓴다.
 - 프로필에서 `speed`(기본 1.1), `gsModel`(기본 v5turbo), `tts: "edge"`(예전 엔진 강제)를 줄 수 있다.
 - 숫자·약어는 `pipeline/ko_text.py`의 `speakable()`이 한글 읽기로 바꾼다. 잘못 읽는 말은 거기 `WORDS`에 추가한다.
