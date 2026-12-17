@@ -71,7 +71,7 @@ def speakable(text: str) -> str:
     t = re.sub(r"\$\s*(\d[\d,.]*)", r"\1달러", t)
     # 숫자 + 고유어 단위
     units = "|".join(sorted(NATIVE_UNITS, key=len, reverse=True))
-    t = re.sub(rf"(?<![\d,.])(\d{{1,2}})\s*({units})(?!러|[가-힣]*월)", lambda m: f"{native(int(m[1]))} {m[2]}", t)
+    t = re.sub(rf"(?<![\d,.])(\d{{1,2}})\s*({units})(?!러|[가-힣]*월)", lambda m: f"{sino(int(m[1])) if m[2] == '시간' and int(m[1]) > 24 else native(int(m[1]))} {m[2]}", t)
     # 숫자 + 기호 단위
     for k, v in SYMBOL_UNITS.items():
         t = re.sub(r"(\d[\d,.]*)\s*" + re.escape(k) + r"(?![A-Za-z])", lambda m: _num(m[1].rstrip(".,")) + " " + v, t)

@@ -10,3 +10,7 @@ tools/*.log
 .env
 .env.*
 __pycache__/
+tools/gs/
+tools/gsv/
+voice/
+tools/gs_req*.txt
