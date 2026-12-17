@@ -79,6 +79,13 @@ export async function produce(dir, profile, log) {
       const used = readJ(path.join(out, "tts", "check.json"), {}); if (used.engine) log(`음성 모델: ${used.engine} · 일치 ${used.score}`); }
     catch (e) { log("구글 음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
   }
+  // Qwen3-TTS 음성 복제(Orca-Reels 파일럿과 같은 방식): engine 이 qwen 인 목소리. voice/voices/<이름>/ref.wav + ref.txt
+  const qwPy = path.join(root, "tools", "qw", "Scripts", "python.exe"), qd = pick ? path.join(root, "voice", "voices", pick.id) : "";
+  if (!made && profile?.tts != "edge" && pick?.engine == "qwen" && existsSync(qwPy) && existsSync(path.join(qd, "ref.wav")) && !units.some(u => u.speaker)) {
+    log(`목소리: ${pick.name}`);
+    try { await must(qwPy, [path.join(here, "tts_qwen.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 1800000 }); made = true; }
+    catch (e) { log("Qwen 음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
+  }
   if (made) {} else if (profile?.tts != "edge" && existsSync(gsPy) && !cast[units.find(u => u.speaker)?.speaker]) {
     // 참조 음성: voice/ref.wav + voice/ref.txt(직접 녹음). 없으면 기본 목소리로 한 문장을 만들어 참조로 쓴다.
     // 목소리: 작업에서 고른 것 → 프로필 → voices.json 의 기본값. voice/voices/<이름>/ref.wav + ref.txt

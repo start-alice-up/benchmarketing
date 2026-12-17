@@ -1,6 +1,18 @@
 {
- "default": "g-kore",
+ "default": "q-analyst",
  "list": [
+  {
+   "id": "q-analyst",
+   "name": "해설자",
+   "engine": "qwen",
+   "speed": 1.0
+  },
+  {
+   "id": "q-host",
+   "name": "진행자",
+   "engine": "qwen",
+   "speed": 1.0
+  },
   {
    "id": "g-kore",
    "name": "구글 Kore (여)",
