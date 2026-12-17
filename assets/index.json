@@ -1,0 +1,325 @@
+[
+ {
+  "id": "97824d86fb",
+  "file": "logo/97824d86fb_codai_logo.svg",
+  "kind": "logo",
+  "tags": [
+   "코다이",
+   "CoDAi",
+   "예스넷",
+   "로고"
+  ],
+  "source": "자사 프로젝트 CodaiAdmin",
+  "license": "자사 자료",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "9742c278eb",
+  "file": "photo/9742c278eb_codai_problem1.jpg",
+  "kind": "photo",
+  "tags": [
+   "코다이",
+   "쇼핑몰",
+   "재고",
+   "problem1"
+  ],
+  "source": "https://aicodai.com",
+  "license": "자사 자료",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "d333972227",
+  "file": "photo/d333972227_codai_problem2.jpg",
+  "kind": "photo",
+  "tags": [
+   "코다이",
+   "쇼핑몰",
+   "재고",
+   "problem2"
+  ],
+  "source": "https://aicodai.com",
+  "license": "자사 자료",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "2929cbd33c",
+  "file": "photo/2929cbd33c_codai_problem3.jpg",
+  "kind": "photo",
+  "tags": [
+   "코다이",
+   "쇼핑몰",
+   "재고",
+   "problem3"
+  ],
+  "source": "https://aicodai.com",
+  "license": "자사 자료",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "58f0dcfa9a",
+  "file": "photo/58f0dcfa9a_codai_solution1.jpg",
+  "kind": "photo",
+  "tags": [
+   "코다이",
+   "쇼핑몰",
+   "재고",
+   "solution1"
+  ],
+  "source": "https://aicodai.com",
+  "license": "자사 자료",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "757e12678b",
+  "file": "photo/757e12678b_codai_solution2.jpg",
+  "kind": "photo",
+  "tags": [
+   "코다이",
+   "쇼핑몰",
+   "재고",
+   "solution2"
+  ],
+  "source": "https://aicodai.com",
+  "license": "자사 자료",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "f0e65f186a",
+  "file": "photo/f0e65f186a_codai_solution3.jpg",
+  "kind": "photo",
+  "tags": [
+   "코다이",
+   "쇼핑몰",
+   "재고",
+   "solution3"
+  ],
+  "source": "https://aicodai.com",
+  "license": "자사 자료",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "3a19d6bf0e",
+  "file": "photo/3a19d6bf0e_phone_hands_typing.jpg",
+  "kind": "photo",
+  "tags": [
+   "스마트폰",
+   "손",
+   "입력",
+   "phone",
+   "뮤즈 초대 코드 · 토큰 10억 개",
+   "① 숫자 훅",
+   "④ 받는 법"
+  ],
+  "source": "https://unsplash.com/photos/a-person-holding-a-phone-pchdAMl695s",
+  "license": "Unsplash",
+  "author": "",
+  "added": "2026-12-17",
+  "used": [
+   "pmxrz270b"
+  ]
+ },
+ {
+  "id": "0fc72782d6",
+  "file": "photo/0fc72782d6_phone_sofa.jpg",
+  "kind": "photo",
+  "tags": [
+   "스마트폰",
+   "휴식",
+   "phone",
+   "뮤즈 초대 코드 · 토큰 10억 개",
+   "⑥ 코드 공유",
+   "⑤ 놓치기 쉬운 것"
+  ],
+  "source": "https://unsplash.com/photos/person-using-phone-XwbzsOOC0Ws",
+  "license": "Unsplash",
+  "author": "",
+  "added": "2026-12-17",
+  "used": [
+   "pmxrz270b"
+  ]
+ },
+ {
+  "id": "eff9821f06",
+  "file": "photo/eff9821f06_phone_woman_hands.jpg",
+  "kind": "photo",
+  "tags": [
+   "스마트폰",
+   "여성",
+   "손",
+   "phone",
+   "뮤즈 초대 코드 · 토큰 10억 개",
+   "⑤ 놓치기 쉬운 것",
+   "③ 얼마나 큰지",
+   "⑥ 코드 공유"
+  ],
+  "source": "https://unsplash.com/photos/a-woman-holding-a-cell-phone-in-her-hands-pK3ozoRgQGc",
+  "license": "Unsplash",
+  "author": "",
+  "added": "2026-12-17",
+  "used": [
+   "pmxrz270b"
+  ]
+ },
+ {
+  "id": "856ecd0a58",
+  "file": "icon/856ecd0a58_icon_gift.svg",
+  "kind": "icon",
+  "tags": [
+   "아이콘",
+   "gift"
+  ],
+  "source": "https://tabler.io/icons",
+  "license": "MIT",
+  "author": "",
+  "added": "2026-12-17",
+  "used": [
+   "pmxrz270b"
+  ]
+ },
+ {
+  "id": "8ef1b08474",
+  "file": "icon/8ef1b08474_icon_clock.svg",
+  "kind": "icon",
+  "tags": [
+   "아이콘",
+   "clock"
+  ],
+  "source": "https://tabler.io/icons",
+  "license": "MIT",
+  "author": "",
+  "added": "2026-12-17",
+  "used": [
+   "pmxrz270b"
+  ]
+ },
+ {
+  "id": "f22f221655",
+  "file": "icon/f22f221655_icon_settings.svg",
+  "kind": "icon",
+  "tags": [
+   "아이콘",
+   "settings"
+  ],
+  "source": "https://tabler.io/icons",
+  "license": "MIT",
+  "author": "",
+  "added": "2026-12-17",
+  "used": [
+   "pmxrz270b"
+  ]
+ },
+ {
+  "id": "79715c9b80",
+  "file": "icon/79715c9b80_icon_alert-triangle.svg",
+  "kind": "icon",
+  "tags": [
+   "아이콘",
+   "alert-triangle"
+  ],
+  "source": "https://tabler.io/icons",
+  "license": "MIT",
+  "author": "",
+  "added": "2026-12-17",
+  "used": [
+   "pmxrz270b"
+  ]
+ },
+ {
+  "id": "3deb5005b0",
+  "file": "icon/3deb5005b0_icon_ticket.svg",
+  "kind": "icon",
+  "tags": [
+   "아이콘",
+   "ticket"
+  ],
+  "source": "https://tabler.io/icons",
+  "license": "MIT",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "2e37467ae3",
+  "file": "icon/2e37467ae3_icon_user-plus.svg",
+  "kind": "icon",
+  "tags": [
+   "아이콘",
+   "user-plus"
+  ],
+  "source": "https://tabler.io/icons",
+  "license": "MIT",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "1e6359b477",
+  "file": "icon/1e6359b477_icon_coin.svg",
+  "kind": "icon",
+  "tags": [
+   "아이콘",
+   "coin"
+  ],
+  "source": "https://tabler.io/icons",
+  "license": "MIT",
+  "author": "",
+  "added": "2026-12-17",
+  "used": []
+ },
+ {
+  "id": "aa4653ce1f",
+  "file": "logo/aa4653ce1f_muse_logo.svg",
+  "kind": "logo",
+  "tags": [
+   "뮤즈",
+   "Muse",
+   "메타",
+   "Meta",
+   "로고",
+   "뮤즈 초대 코드 · 토큰 10억 개",
+   "② 무슨 일인지"
+  ],
+  "source": "https://muse.ai",
+  "license": "공식 브랜드 자료",
+  "author": "",
+  "added": "2026-12-17",
+  "used": [
+   "pmxrz270b"
+  ]
+ },
+ {
+  "id": "097daae9c0",
+  "file": "logo/097daae9c0_codai_logo_white.svg",
+  "kind": "logo",
+  "tags": [
+   "코다이",
+   "CoDAi",
+   "예스넷",
+   "로고",
+   "흰색",
+   "뮤즈 초대 코드 · 토큰 10억 개",
+   "⑦ 팔로우 + 광고"
+  ],
+  "source": "자사 프로젝트 CodaiAdmin",
+  "license": "자사 자료",
+  "author": "",
+  "added": "2026-12-17",
+  "used": [
+   "pmxrz270b"
+  ]
+ }
+]

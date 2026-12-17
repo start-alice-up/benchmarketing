@@ -67,6 +67,9 @@ const api = {
     p.state = "rendering"; save(p);
     let mod; try { mod = await import("./pipeline/produce.mjs"); } catch (e) { p.state = "planned"; save(p); throw new Error("영상 제작 기능을 불러오지 못했어요: " + e.message); }
     startJob(p.id, "render", log => mod.produce(pdir(p.id), profiles().find(x => x.id == p.profile), log)); return { ok: true }; },
+  "GET /api/assets": async q => { const lib = await import("./pipeline/assets.mjs"); return { assets: lib.find(q.q || "", q.kind || "").slice(0, 60).map(a => ({ ...a, ok: lib.licensed(a) })) }; },
+  "POST /api/asset-use": async b => { const lib = await import("./pipeline/assets.mjs"); const p = load(b.id), name = lib.use(b.asset, pdir(p.id), p.id);
+    if (!p.sources.includes(name)) p.sources.push(name); save(p); return { name }; },
   "POST /api/capcut": () => { throw new Error("캡컷 내보내기는 아직 준비 중이에요"); },
 };
 
@@ -98,6 +101,7 @@ http.createServer(async (req, res) => {
     }
     if (p.startsWith("/work/")) return sendFile(req, res, WORK, p.slice(6));
     if (p == "/chars.js") return sendFile(req, res, path.join(ROOT, "pipeline", "scene"), "chars.js");
+    if (p.startsWith("/assets/")) return sendFile(req, res, path.join(ROOT, "assets"), p.slice(8));
     if (p.startsWith("/profiles/")) return sendFile(req, res, PROFILES, p.slice(10));
     return sendFile(req, res, WEB, p == "/" ? "index.html" : p.slice(1));
   } catch (e) { json(400, { error: e.message }); }

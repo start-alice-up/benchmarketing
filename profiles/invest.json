@@ -16,16 +16,5 @@
   "alert": "#e5343d",
   "good": "#6ea800"
  },
- "characters": {
-  "a": {
-   "name": "따져 묻는 쪽",
-   "img": "chars/asker.svg",
-   "voice": "ko-KR-InJoonNeural"
-  },
-  "b": {
-   "name": "답하는 쪽",
-   "img": "chars/answerer.svg",
-   "voice": "ko-KR-SunHiNeural"
-  }
- }
+ "ad": "예스넷의 코다이(CoDAi) — 쇼핑몰과 이카운트 ERP를 이어 재고를 맞춰 주는 서비스, 무료 요금제, aicodai.com. cta 장면의 media는 codai_logo_white.svg(place logo), data.label은 aicodai.com"
 }

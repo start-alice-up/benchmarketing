@@ -65,7 +65,7 @@ function cutRefs(text) {
 const STATE = { new: "준비", analyzing: "분석 중", planned: "기획", rendering: "제작 중", done: "완성" };
 const STATE_C = { new: "", analyzing: "b", planned: "y", rendering: "b", done: "g" };
 const EXPRS = [["neutral", "보통"], ["angry", "화남"], ["worried", "곤란"], ["happy", "기쁨"], ["surprised", "놀람"], ["smug", "자신만만"]];
-const PLACES = [["bg", "배경"], ["card", "카드"], ["full", "전체"]];
+const PLACES = [["bg", "배경"], ["card", "카드"], ["logo", "로고"], ["full", "전체"]];
 const MOTIONS = [["zoomin", "확대"], ["zoomout", "축소"], ["panleft", "왼쪽"], ["panright", "오른쪽"], ["panup", "위"], ["none", "고정"]];
 const STYLES = [["normal", "보통"], ["bright", "밝게"], ["calm", "차분하게"], ["cute", "귀엽게"], ["heavy", "무겁게"]];
 const SHAPES = [["blob", "둥근 몸"], ["box", "네모"], ["chip", "칩"], ["building", "건물"], ["coin", "동전"], ["person", "사람"]];

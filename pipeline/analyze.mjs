@@ -22,7 +22,7 @@ function prompt(P, profile) {
   return `당신은 인스타그램 릴스 기획자입니다. 아래 레퍼런스 릴스가 왜 잘 됐는지 분석해 "성공 공식 10"을 뽑고, 그 공식을 차례로 적용한 우리 릴스 기획안(대본)을 씁니다.
 
 ## 내 계정
-${profile ? `이름: ${profile.name} · 분야: ${profile.field}\n말투: ${profile.tone}\n지켜야 할 규칙: ${(profile.rules || []).join(" / ")}` : "(프로필 없음 — 중립적인 정보 전달 말투)"}
+${profile ? `이름: ${profile.name} · 분야: ${profile.field}\n말투: ${profile.tone}\n지켜야 할 규칙: ${(profile.rules || []).join(" / ")}${profile.ad ? `\n끝 광고(마지막 cta 문장에만): ${profile.ad}` : ""}` : "(프로필 없음 — 중립적인 정보 전달 말투)"}
 
 ## 사실 메모 (대본에 쓸 수 있는 사실은 여기 적힌 것뿐입니다)
 ${P.info || "(비어 있음)"}
@@ -40,13 +40,17 @@ ${refTable(P)}
 - 공식은 정확히 10개. 각 공식은 [이름, 수식, 근거]. 수식은 "훅 = [대상] + [숫자] (0–2초)"처럼 빈칸을 대괄호로 둔 틀. 근거는 레퍼런스에서 실제로 본 것을 쓰고 끝에 장면 번호를 (${refs.length > 1 ? "A#1·2" : "#1·2"}) 형식으로 붙입니다.
 - 마지막 공식 하나는 리듬(길이 × 컷 길이 × 말 속도 × 자막 방식)입니다.
 - keyScene: 이 레퍼런스에서 시청자를 붙잡는 "핵심 장면" 종류를 한 낱말로(예: 음식 컷, 숫자 카드, 화면 시연). 그리고 레퍼런스 컷마다 장면 종류를 붙입니다.
-- 기획안은 레퍼런스의 문장 틀을 그대로 두고 단어만 우리 소재로 바꿉니다. 바꾼 단어는 <mark>…</mark>로 감쌉니다.
+- 기획안은 레퍼런스의 전개 순서(단계의 역할)를 따릅니다. 문장은 우리 말투로 새로 씁니다 — 레퍼런스가 대화체여도 캐릭터가 없으면 묻고 답하는 말("자, ○○!", "에이 아니에요", "아니 저…")을 흉내 내지 않고 한 사람이 말하는 해설로 씁니다. 핵심 단어는 <mark>…</mark>로 감쌉니다.
+- 길이: 6~8문장, 문장마다 45자 이내, 전체 35초 안팎.
 - 사실 메모에 없는 숫자·날짜·조건·고유명사는 만들지 않습니다. 꼭 필요한데 메모에 없으면 ○○로 비워 두고 unverified에 무엇을 확인해야 하는지 적습니다.
+- 구성: 시청자에게 쓸모 있는 소식·팁이 본문입니다(무슨 일인지 → 나에게 뭐가 좋은지 → 어떻게 하는지 → 주의할 점). 내 서비스 광고는 맨 마지막 cta 문장 하나에만 넣고, 그 전까지는 서비스 이름을 꺼내지 않습니다. 광고가 본문과 이어지지 않으면 "이런 정리, 팔로우해 두세요"로만 끝냅니다.
+- AI가 만든 티가 나는 표현을 쓰지 않습니다: "~의 시대", "혁신", "놀라운", "지금 바로", 뜻 없는 감탄, 같은 틀의 문장 반복, 이모지 나열. 사람이 친구에게 말하듯 짧게 씁니다.
+- 화면 요소: 레퍼런스가 쓴 요소(브랜드 로고·아이콘·화면 캡처·사진)의 종류와 쓰임새를 보고 같은 자리에 같은 종류를 씁니다. 필요한데 파일 목록에 없으면 need에 [{"kind":"photo|icon|logo|video","query":"찾을 말","for":"몇 번째 문장에 어떻게 쓸지"}]로 적습니다.
 - 기본은 캐릭터 없는 해설 형식입니다: cast는 null, 모든 문장의 speaker는 null. 캐릭터는 두 입장이 맞서는 구도를 보여 주지 않으면 내용이 전달되지 않을 때만 씁니다. 재미나 장식을 위해 넣지 않습니다. 쓸 경우 castWhy에 이유를 한 줄로 적습니다.
 - (캐릭터를 쓸 때만) cast 2~3명: 이 소재에 실제로 나오는 기관·회사·인물·시청자 입장을 세웁니다. 누구인지 한눈에 알 수 있게 특징을 살립니다 — shape(blob|box|chip|building|coin|person: 기관은 building, 반도체·테크 회사는 chip, 사람은 person), color(그 대상을 떠올리게 하는 색 #hex), badge(가슴 이름표, 8자 이내), 사람이면 hair(short|side|long|bun|bald)·glasses·jacket(#hex), 그 밖에 hat(cap|hardhat|crown|judge)·tie·antenna, voice(male|female). 실제 로고는 그리지 않고 색과 이름표로만 나타냅니다. 실존 인물은 사실적인 얼굴이 아니라 옷·머리·안경 같은 알려진 특징만 단순하게 씁니다.
 - 한 줄(line)에 문장이 둘 이상이고 말하는 캐릭터가 바뀌면 turns에 문장 순서대로 [{"speaker":"a","expr":"angry"},{"speaker":"b","expr":"worried"}]를 적습니다. 묻는 말과 답하는 말은 반드시 다른 캐릭터가 말합니다. 캐릭터마다 말투(반말/존댓말)를 끝까지 같게 유지합니다. cast에는 style(말투: normal|bright|calm|cute|heavy)도 정합니다.
 - 대화 형식이면 문장마다 speaker(cast의 키)와 expr(말하는 캐릭터의 표정: neutral|angry|worried|happy|surprised|smug), react(듣는 캐릭터들의 표정)를 붙입니다. 해설 형식이면 speaker는 null.
-- media: 위 파일 목록에 어울리는 것이 있을 때만 {"file":"파일 이름","place":"bg(배경)|card(카드 안)|full(화면 전체)","motion":"zoomin|zoomout|panleft|panright|panup|none"}, 없으면 null. 목록에 없는 파일은 쓰지 않습니다.
+- media: 위 파일 목록에 어울리는 것이 있을 때만 {"file":"파일 이름","place":"bg(배경 사진)|card(화면 캡처를 카드로)|logo(로고·아이콘을 박스 없이)|full(화면 전체)","motion":"zoomin|zoomout|panleft|panright|panup|none"}, 없으면 null. 목록에 없는 파일은 쓰지 않습니다.
 - 후킹 진단(hook): 레퍼런스의 표지(첫 화면)·표지 문구·첫 문장·캡션 첫 줄이 스크롤을 멈추게 하는지 평가합니다. {"ref":"레퍼런스 표지·첫 2초가 실제로 한 것","weak":"후킹에서 약한 점","fix":"우리가 다르게 할 점"}.
 - 표지 문구 후보(covers) 3개: 서로 다른 유형(숫자 충격 / 손실 회피 / 반전 질문 / 기한 압박 / 비밀 공개 중에서)으로 씁니다. band는 8자 이내 띠, l1·l2는 각각 12자 이내 큰 글자 두 줄. 사실 메모에 있는 숫자·이름만 씁니다. 과장·낚시(내용에 없는 약속)는 금지. 각 후보에 type과 why(왜 멈추게 되는지)를 붙이고, 가장 강한 것을 첫 번째에 둡니다.
 - 첫 문장(plan[0])은 표지 문구와 같은 약속을 2초 안에 말로 다시 겁니다.
@@ -56,7 +60,7 @@ ${refTable(P)}
 - 각 문장의 scene은 hook(큰 질문) / number(숫자 하나 강조) / compare(두 값 비교) / list(항목 2~4개) / quote(인용·설명 한 줄) / cta(저장·팔로우) 중 하나이고, data에 그 장면에 띄울 값을 넣습니다.
 
 ## 출력 형식
-{"cast":null,"castWhy":"",
+{"cast":null,"castWhy":"","need":[],
  "hook":{"ref":"…","weak":"…","fix":"…"},"follow":"팔로우 이유 한 줄",
  "keyScene":"…","sceneTypes":{"a":["훅","숫자 카드",…컷 수만큼]${refs.length > 1 ? ',"b":[…]' : ""}},
  "f10":[["이름","수식","근거 (#n)"],… 10개],
@@ -104,6 +108,7 @@ export async function analyze(dir, profile, log) {
   // 화면이 쓰는 형식으로 바꿔 담는다
   P.keyScene = j.keyScene || "핵심 장면";
   P.cast = j.cast && Object.keys(j.cast).length ? j.cast : null; P.castWhy = j.castWhy || "";
+  P.need = j.need || [];
   P.hook = j.hook || null; P.follow = j.follow || ""; P.covers = j.covers; P.title = j.title;
   for (const k of Object.keys(P.vids)) P.ref_an[k].scene_types = j.sceneTypes?.[k] || [];
   P.f10 = j.f10.map(f => f.slice(0, 3));

@@ -41,7 +41,7 @@ function castOf(P, profile, dir) {
 async function prepMedia(m, i, s, dir, out) {
   if (!m?.file) return null;
   const f = path.join(dir, "src", path.basename(m.file));
-  const base = { place: m.place || "bg", motion: m.motion || "zoomin" };
+  const base = { place: m.place || "bg", motion: m.place == "logo" ? "none" : m.motion || "zoomin" };
   if (/\.(jpe?g|png|webp|gif|svg)$/i.test(f)) return { ...base, type: "image", url: fileUrl(f) };
   const d = path.join(out, "_media", String(i)); mkdirSync(d, { recursive: true });
   await must("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(m.from || 0), "-i", f, "-t", (s.end - s.start + 0.2).toFixed(2), "-vf", `fps=${FPS},scale=1080:-2`, "-q:v", "3", path.join(d, "%05d.jpg")], { timeout: 300000 });
@@ -62,11 +62,11 @@ export async function produce(dir, profile, log) {
   const lines = P.plan.map(p => plain(p.line)), cast = castOf(P, profile, dir);
   const speakerOf = p => cast[p.speaker] ? p.speaker : null;
   // 읽을 단위 = 문장. 문장마다 화자·표정이 다를 수 있다(묻는 말과 답하는 말을 다른 목소리로)
-  const units = [], baseRate = profile?.rate || "+10%";
+  const units = [], baseRate = profile?.rate || "+25%";
   P.plan.forEach((p, i) => sentences(p.line).forEach((text, k) => { const tn = p.turns?.[k] || {}, sp = speakerOf({ speaker: tn.speaker ?? p.speaker }), expr = tn.expr || p.expr || "neutral";
     units.push({ line: i, text, speaker: sp, expr, voice: cast[sp]?.voice || profile?.voice, ...delivery(cast[sp], sp ? expr : "neutral", baseRate) }); }));
   writeFileSync(path.join(out, "lines.json"), JSON.stringify(units));
-  await must("python", [path.join(here, "tts.py"), path.join(out, "lines.json"), path.join(out, "tts"), profile?.voice || "ko-KR-SunHiNeural", profile?.rate || "+12%"], { timeout: 300000 });
+  await must("python", [path.join(here, "tts.py"), path.join(out, "lines.json"), path.join(out, "tts"), profile?.voice || "ko-KR-SunHiNeural", profile?.rate || "+25%"], { timeout: 300000 });
   const tim = readJ(path.join(out, "tts", "timings.json"), []);
   let t = 0.25; const scenes = [];
   for (let i = 0; i < lines.length; i++) {
@@ -88,6 +88,9 @@ export async function produce(dir, profile, log) {
   await must("ffmpeg", ["-y", "-loglevel", "error", ...ins, "-filter_complex", fc, "-map", "[m]", "-t", String(dur), "-ar", "48000", path.join(out, "voice.wav")]);
 
   // 넣은 사진·영상 준비
+  // 한 번 쓴 자료는 보관함에 남긴다(출처·라이선스는 이미 적혀 있으면 그대로)
+  { const lib = await import("./assets.mjs"); for (const p of P.plan) if (p.media?.file) { const f = path.join(dir, "src", path.basename(p.media.file));
+      try { lib.add(f, { project: P.id, tags: [P.name, p.role].filter(Boolean), kind: p.media.place == "logo" ? "logo" : undefined }); } catch {} } }
   for (let i = 0; i < scenes.length; i++) if (P.plan[i].media?.file) { log(`넣은 자료 준비하는 중… ${P.plan[i].media.file}`); scenes[i].media = await prepMedia(P.plan[i].media, i, scenes[i], dir, out); }
 
   // 2) 장면 캡처
