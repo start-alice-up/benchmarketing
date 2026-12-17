@@ -53,12 +53,13 @@ def timings(wav, sr, text):
     words = text.split()
     dur = len(wav) / sr
     if not words:
-        return []
-    pts = [(0.0, 0.0)]
+        return [], ""
+    pts, heard = [(0.0, 0.0)], ""
     try:
         segs, _ = asr.transcribe(librosa.resample(wav, orig_sr=sr, target_sr=16000), language="ko", word_timestamps=True)
         n = 0
         for s in segs:
+            heard += s.text
             for w in s.words or []:
                 k = len(bare(w.word))
                 if not k:
@@ -78,23 +79,48 @@ def timings(wav, sr, text):
     for w, k in zip(words, lens):
         s, acc = at(acc / cum), acc + k
         res.append({"w": w, "s": round(s, 3), "e": round(max(s + 0.05, at(acc / cum)), 3)})
-    return res
+    return res, heard
 
 
-units = json.load(open(lines_f, encoding="utf-8"))
-tim = []
-for i, u in enumerate(units):
-    text = u if isinstance(u, str) else u["text"]
-    t = time.time()
+import difflib
+
+
+def score(text, heard):
+    """읽으라고 준 말과 받아쓴 말이 얼마나 같은지(0~1). 숫자는 둘 다 한글 읽기로 바꿔 견준다."""
+    a, b = bare(speakable(text)), bare(speakable(heard))
+    return difflib.SequenceMatcher(None, a, b).ratio() if a else 1.0
+
+
+def synth(text, seed):
     gen = tts.run({"text": speakable(text), "text_lang": "ko", "ref_audio_path": ref, "prompt_text": ref_text, "prompt_lang": "ko",
                    "top_k": 15, "top_p": 1, "temperature": 1, "text_split_method": "cut0", "batch_size": 1, "speed_factor": speed,
-                   "fragment_interval": 0.2, "seed": 7 + i, "parallel_infer": True, "repetition_penalty": 1.35,
+                   "fragment_interval": 0.2, "seed": seed, "parallel_infer": True, "repetition_penalty": 1.35,
                    "sample_steps": 4 if ver == "v5turbo" else 32})
     sr, wav = next(gen)
     wav = wav.astype(np.float32) / 32768 if wav.dtype == np.int16 else wav.astype(np.float32)
-    wav = trim(wav, sr)
+    return trim(wav, sr), sr
+
+
+units = json.load(open(lines_f, encoding="utf-8"))
+tim, report = [], []
+for i, u in enumerate(units):
+    text = u if isinstance(u, str) else u["text"]
+    t = time.time()
+    best = None
+    # 발음이 뭉개지면(받아쓰기가 원문과 다르면) 다시 읽혀서 가장 잘 나온 것을 쓴다
+    for k in range(5):
+        wav, sr = synth(text, 7 + i + 1000 * k)
+        ws, heard = timings(wav, sr, text)
+        sc = score(text, heard)
+        if not best or sc > best[0]:
+            best = (sc, wav, sr, ws, heard)
+        if sc >= 0.9:
+            break
+    sc, wav, sr, ws, heard = best
     sf.write(os.path.join(out, f"line_{i:02d}.mp3"), wav, sr, format="MP3")
-    tim.append(timings(wav, sr, text))
-    print(i + 1, "/", len(units), round(len(wav) / sr, 1), "초 ·", round(time.time() - t, 1), "초 걸림", flush=True)
+    tim.append(ws)
+    report.append({"i": i, "text": text, "heard": heard.strip(), "score": round(sc, 2), "tries": k + 1})
+    print(i + 1, "/", len(units), round(len(wav) / sr, 1), "초 ·", round(time.time() - t, 1), "초 걸림 · 일치", round(sc, 2), "· 시도", k + 1, flush=True)
 json.dump(tim, open(os.path.join(out, "timings.json"), "w", encoding="utf-8"), ensure_ascii=False)
+json.dump(report, open(os.path.join(out, "check.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("GS_DONE", flush=True)
