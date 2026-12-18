@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { askJSON } from "./ai.mjs";
-import { refTable } from "./analyze.mjs";
+import { refTable, styleNote } from "./analyze.mjs";
 import { duration, frames, lufs } from "./media.mjs";
 import { must, readJ, writeJ, pad, existsSync, ENV } from "./util.mjs";
 import { coverBg, coverScene } from "./thumbs.mjs";
@@ -16,7 +16,8 @@ const FPS = 30, W = 1080, H = 1920, GAP = 0.24, TURN_GAP = 0.13;   // 파일럿�
 // 표시용 태그를 지운 읽을 글. 강조 표시는 그냥 떼고(띄어쓰기를 만들지 않음), 줄바꿈만 띄어쓰기로 바꾼다
 const plain = s => String(s).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/○+/g, " ").replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").trim();
 // 한 줄을 문장으로 나눈다(화면의 문장별 화자 선택과 같은 규칙)
-const sentences = s => plain(s).split(/(?<=[.?!])\s+/).filter(Boolean);
+// 문장부호로 나누되, 한두 낱말짜리 토막("코다이.")은 앞 문장에 붙인다 — 따로 읽히면 발음이 뭉개진다
+const sentences = s => plain(s).split(/(?<=[.?!])\s+/).filter(Boolean).reduce((a, x) => { if (a.length && x.replace(/[^0-9A-Za-z가-힣]/g, "").length < 6) a[a.length - 1] += " " + x; else a.push(x); return a; }, []);
 // 말투: 캐릭터의 기본 말투 + 표정에 따른 변화 → edge-tts 의 속도·높낮이·세기
 const STYLES = { normal: [0, 0], bright: [4, 22], calm: [-6, -14], cute: [6, 40], heavy: [-4, -26] };       // [속도 %, 높낮이 Hz]
 const MOODS = { neutral: [0, 0, 0], angry: [8, 14, 18], worried: [-6, -8, -8], happy: [4, 18, 6], surprised: [6, 30, 10], smug: [-4, -6, 0] };   // [속도, 높낮이, 세기]
@@ -231,7 +232,8 @@ ${(P.unverified || []).join("\n") || "(없음)"}
 
 ## 내 계정 규칙
 ${(profile?.rules || []).join(" / ") || "(없음)"}
-수정 대본(final.lines)은 지금 대본과 문장 수를 같게 하고, 평소에 안 쓰는 말투("댓글에 놓을게요", "~랍니다", "~을 만나 보세요", 문어체·번역 투)를 쓰지 않습니다. 소리 내어 읽어 어색하면 더 흔한 말로 바꿉니다.
+${styleNote()}
+수정 대본(final.lines)은 위 "대본 방향"을 지킵니다 — 사용자가 뺀 단서·경고·출처 문장을 되살리지 않고, 사용자가 직접 고친 문장의 전개와 말투는 그대로 두고 길이·리듬만 다듬습니다. 지금 대본과 문장 수를 같게 하고, 평소에 안 쓰는 말투("댓글에 놓을게요", "~랍니다", "~을 만나 보세요", 문어체·번역 투)를 쓰지 않습니다. 소리 내어 읽어 어색하면 더 흔한 말로 바꿉니다.
 
 ## 출력 형식
 {"fb":[{"grade":"no|mid|ok","title":"한 줄 제목","ref":{"v":"${refs[0]}","text":"레퍼런스는 어떻게 했는지","cuts":[1]},"out":{"text":"완성 릴스는 어떤지","cuts":[1]},"fix":"고칠 것(ok면 '그대로 두세요' + 이유)"}],

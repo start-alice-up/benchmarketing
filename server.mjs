@@ -56,7 +56,9 @@ const api = {
     if (b.perf && typeof b.perf == "object") p.perf = { ...(p.perf || {}), ...b.perf };
     if (Array.isArray(b.finalLines)) { p.final = { ...(p.final || {}), lines: b.finalLines.map(String) };
       if (b.applyFinal) { if (b.finalLines.length != (p.plan || []).length) throw new Error(`문장 수가 달라요 (수정 대본 ${b.finalLines.length} · 기획 ${(p.plan || []).length})`);
-        b.finalLines.forEach((l, i) => { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; }); } }
+        b.finalLines.forEach((l, i) => { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; });
+        // AI가 쓴 수정 대본을 적용한 것은 사용자가 고친 것이 아니다 → 배울 자료(learn/)에 들어가지 않게 초안도 같이 바꾼다
+        if (p.aiDraft) p.aiDraft.lines = b.finalLines.map(l => String(l).replace(/<[^>]+>/g, "")); } }
     if (Array.isArray(b.covers)) { p.covers = b.covers.map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "", ...(c.from ? { from: String(c.from) } : {}), ...(c.logo ? { logo: String(c.logo) } : {}) }));
       p.cover = p.covers[Number.isInteger(b.cover) ? b.cover : 0] || p.cover; p.coverFiles = []; }
     if (typeof b.coverBg == "string") p.coverBg = b.coverBg;
@@ -103,6 +105,11 @@ const api = {
         if (q0.stagedFor != null && q0.stagedFor != cur) { try { await an.restage(pdir(p.id), pr, log); } catch (e) { log("화면 다시 짜기 실패(그대로 제작): " + String(e.message || e).slice(-120)); } } }
       await mod.produce(pdir(p.id), pr, log);
       const q = load(p.id); if (q.covers?.length) { const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); } }); return { ok: true }; },
+  // 이번 음성이 마음에 안 들 때: 지금 대본의 음성을 전부 버리고 다시는 쓰지 않는다(다음 제작에서 새로 만든다)
+  "POST /api/voice-reject": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음"); const { must } = await import("./pipeline/util.mjs");
+    const vc = JSON.parse(readFileSync(path.join(ROOT, "voices.json"), "utf8")), pick = (vc.list || []).find(x => x.id == (p.voice || vc.default)) || {};
+    const r = await must("python", [path.join(ROOT, "pipeline", "voice_reject.py"), path.join(pdir(p.id), "out", "lines.json"), path.join(ROOT, "voice", "voices", pick.ref || pick.id || "", "ref.wav"), String(p.speed || pick.speed || 1)]);
+    return { ok: true, out: String(r.out || "").trim() }; },
   "POST /api/restage": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
     startJob(p.id, "restage", async log => { const pr = profiles().find(x => x.id == p.profile); const m = await import("./pipeline/analyze.mjs"); m.learnEdits(pdir(p.id)); await m.restage(pdir(p.id), pr, log); }); return { ok: true }; },
   "POST /api/covers": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");

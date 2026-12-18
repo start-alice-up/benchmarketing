@@ -38,7 +38,11 @@ def fp(r):
     return _fp[r]
 
 
-keyof = lambda u: hashlib.sha1(f"cb3|{fp(ref_of(u))}|{speed}|{txt(u)}".encode("utf-8")).hexdigest()[:20]
+# 사용자가 버린 음성(learn/voice_rejects.json: "목소리|문장" → 횟수)은 다시 쓰지 않는다: 횟수가 시드와 보관 키에 들어간다
+_rf = os.path.join(HERE, "..", "learn", "voice_rejects.json")
+REJ = json.load(open(_rf, encoding="utf-8")) if os.path.exists(_rf) else {}
+rejn = lambda u: REJ.get(f"{vname(ref_of(u))}|{txt(u)}", 0)
+keyof = lambda u: hashlib.sha1((f"cb3|{fp(ref_of(u))}|{speed}|{txt(u)}" + (f"|r{rejn(u)}" if rejn(u) else "")).encode("utf-8")).hexdigest()[:20]
 
 
 def decode_audio(path, rate=16000):
@@ -150,7 +154,7 @@ def choose_take(u, i):
     for k, expression in enumerate((0.48, 0.68, 0.48, 0.68, 0.55, 0.62)):
         if k in (2, 4) and takes and max(t[3]["score"] for t in takes) >= 0.85:
             break
-        torch.manual_seed(510 + i * 17 + k)
+        torch.manual_seed(510 + i * 17 + k + 1000 * rejn(u))
         g = tts.generate(spoken, language_id="ko", audio_prompt_path=r, exaggeration=expression, cfg_weight=0.50, temperature=0.74)
         audio = g.detach().cpu().numpy().reshape(-1).astype(np.float32)
         if len(audio) < tts.sr * 0.25 or not np.isfinite(audio).all() or np.max(np.abs(audio)) <= 0.012:

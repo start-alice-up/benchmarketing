@@ -185,7 +185,7 @@ ${(P.sources || []).join("\n") || "(없음)"}
 - data: {"label":"띠 문구(8자 안팎)","big":"큰 글자(12자 이내, 문장의 핵심 숫자·낱말)","sub":"보조 문구(없으면 빈칸)","items":[["번호나 이름","화면에 보일 글"]]}. 문장에 없는 사실·숫자를 화면에 넣지 않습니다. 확인 못 한 값(○○)도 넣지 않습니다. cta는 label에 주소, big에 한 줄.
 - mark: 문장에서 강조할 낱말 1~3개(문장에 있는 그대로).
 - media: 파일 목록에서 {"file":"…","place":"bg|card|logo|full","motion":"zoomin|zoomout|panleft|panright|panup|none"} 또는 null. 사진이 있으면 첫 문장을 포함해 절반 안팎의 문장에 bg로 깔고, 아이콘·로고는 나머지에 logo로. 같은 사진을 연달아 쓰지 않습니다.
-${dialog ? `- turns: 목소리가 둘(host 진행자, analyst 해설자)입니다. 문장부호(. ? !)로 나눈 문장 순서대로 [{"voice":"host"},…]. 소개·예고·집중 요청은 host, 방법·결과·마무리는 analyst. 한 줄이 한 문장이면 하나만. 마지막 줄은 전부 analyst.` : `- turns: 빈 배열.`}
+${dialog ? `- turns: 목소리가 둘(host 진행자, analyst 해설자)입니다. 문장부호(. ? !)로 나눈 문장 순서대로 [{"voice":"host"},…]. 설명하는 문장은 전부 analyst가 말합니다. host는 물음표로 끝나는 짧은 질문(20자 이내)만 맡습니다 — 질문이 없는 대본이면 모든 문장이 analyst입니다. 한 줄이 한 문장이면 하나만.` : `- turns: 빈 배열.`}
 
 JSON만 답합니다: {"plan":[{"role":"","scene":"","data":{},"mark":[""],"media":null,"turns":[]}, … ${P.plan.length}개]}` });
   const Q = readJ(pf);

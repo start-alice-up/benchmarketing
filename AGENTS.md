@@ -78,9 +78,12 @@ AI 답이 필요한 단계에서 `claude` 명령이 없으면 `work/<id>/ai_requ
   - 문장 사이 쉼: 중점 레퍼런스 영상의 쉼 길이에서 추정(0.16~0.30초)해 `out/tts/gaps.json`에 적는다. 질문 뒤 답은 ×0.85, 그 밖은 ×1.10. `produce.mjs`는 이 값을 쓰고, 화자가 바뀌는 자리는 최소 0.2초를 지킨다. 화자 전환을 이보다 줄이지 않는다(앞말이 끊기고 기계음이 난다).
   - `out/tts/check.json`의 `review: true`(일치 0.85 미만 또는 화자 차 0.03 미만)는 들어 봐야 하는 문장이다. 자동 점수를 "들어 보니 자연스럽다"로 보고하지 않는다. 자연스러움은 사람이 들어서만 판정한다.
 - 이전 엔진 Qwen3-TTS(`pipeline/tts_qwen.py`, 환경 `tools/qw`, `engine: "qwen"`)는 남겨 둔다(`orca-*-qwen`). CPU float32로만 돌린다. 그래픽카드 bfloat16은 목소리 높이·음색이 달라진다(실측 237Hz → 188Hz). Chatterbox가 실패하면 여기로 넘어간다.
+- 사용자가 버린 음성은 다시 쓰지 않는다: `POST /api/voice-reject {id}`(또는 `python pipeline/voice_reject.py <lines.json> <참조.wav>`)가 그 문장들의 보관 음성을 지우고 `learn/voice_rejects.json`("목소리|문장" → 횟수)에 적는다. 횟수가 시드와 보관 키에 들어가서 다음 제작에서는 전과 다른 음성이 나온다. 이 파일은 커밋한다.
+- 설명하는 문장은 해설자(analyst) 목소리로 읽는다. 진행자(host) 목소리는 짧은 질문에만 쓴다 — 진행자 목소리로 긴 설명을 읽힌 음성은 사용자가 버렸다(2026-12-18).
+- 한두 낱말짜리 토막 문장("코다이.")은 앞 문장에 붙여 한 번에 읽힌다.
 - 만든 음성은 `voice/cache/`에 보관한다(참조 음성·속도·문장이 같으면 재사용). 대본을 고치면 고친 문장만 새로 만든다.
 - 음성 묶음(ChatGPT 등에서 받은 zip): `node tools/voicepack.mjs add <zip|폴더> [이름]` → `voicepacks/<이름>/`에 참조 음성·대본·설정을 넣고 `voices.json`에 등록, 기본 목소리와 2인 대화 역할로 지정한다. 그대로 커밋한다. 새로 받은 PC에서는 `node tools/voicepack.mjs sync`. 묶음 안의 스크립트는 실행하지 않고 참고용으로만 둔다.
-- 2인 대화: 작업의 `format`이 `dialog`면 기획이 진행자 질문 + 해설자 답으로 나온다. 문장별 화자는 `plan[].turns[].voice`(`host`/`analyst`), 어느 목소리인지는 `voices.json`의 `roles`. 진행자 자막은 색 바탕으로 구분된다.
+- 2인 대화: 작업의 `format`이 `dialog`면 목소리가 둘이다(질문만 진행자, 나머지는 해설자). 문장별 화자는 `plan[].turns[].voice`(`host`/`analyst`), 어느 목소리인지는 `voices.json`의 `roles`. 자막은 화자·강조와 상관없이 한 가지 모양이다(색이 문장마다 바뀌는 것을 사용자가 싫어했다).
 - 다른 엔진: 구글 Gemini 음성(`pipeline/tts_google.py`, `GEMINI_API_KEY`, 무료 한도 하루 10번 안팎 — 시험 삼아 여러 번 부르지 않는다. 말투 지시는 영어로 쓰고 `#### TRANSCRIPT` 뒤에 대본), GPT-SoVITS(`pipeline/tts_gs.py`), edge-tts(마지막 대비책). 목소리마다 `voices.json`의 `engine`으로 정한다.
 - 작업마다 기획 화면에서 목소리와 속도를 바꿀 수 있다(`POST /api/update {voice, speed}`).
 - 숫자·약어는 `pipeline/ko_text.py`의 `speakable()`이 한글 읽기로 바꾼다. 잘못 읽는 말은 거기 `WORDS`에 추가한다.
@@ -90,6 +93,7 @@ AI 답이 필요한 단계에서 `claude` 명령이 없으면 `work/<id>/ai_requ
 
 - **대본 방향은 `learn/script_style.md`가 먼저다.** 사용자가 직접 고친 대본에서 뽑은 전개·말투 규칙이고, 기획 프롬프트 맨 앞에 들어간다. 아래 원칙과 부딪히면 그쪽을 따른다.
 - 사용자가 대본(문장·제목·고정댓글)을 고치고 제작하면, AI 초안(`aiDraft`)과 고친 것이 `learn/script_edits.json`에 자동으로 쌓이고 최근 3건이 기획 프롬프트에 예시로 들어간다. 새로 고친 것에서 방향이 더 보이면 `script_style.md`에 한 줄씩 보탠다. 이 두 파일은 커밋한다.
+- 셀프 피드백의 '수정 대본'도 `script_style.md`를 따른다. 적용 버튼으로 넣은 수정 대본은 AI가 쓴 것이므로 `learn/`에 사용자 수정으로 기록하지 않는다.
 - 대본을 고친 뒤 제작하면 고친 문장에 맞게 화면 글·장면·자료·화자를 다시 짠다(`POST /api/restage {id}`, 제작 때 자동). 문장은 건드리지 않는다.
 
 - 캐릭터는 기본으로 쓰지 않는다. 두 입장이 맞서는 구도가 아니면 전달이 안 될 때만 쓴다.
@@ -117,6 +121,7 @@ AI 답이 필요한 단계에서 `claude` 명령이 없으면 `work/<id>/ai_requ
 ## 배경음·효과음
 
 - 제작 때 레퍼런스마다 소리를 잰다(`pipeline/audio_ref.py` → `refs/<키>/audio.json`): 배경음 유무, 말보다 몇 dB 작은지, 박자(BPM)·밝기, 컷 전환에 효과음을 넣은 비율, 효과음 시각.
+- 배경음 크기는 목소리 평균보다 12~16.5dB 작게(실제로 재서 맞춘다). 18dB는 작다는 피드백이 있었다.
 - `pipeline/sound.mjs`가 보관함(`kind: music/sfx`)에서 중점 레퍼런스와 박자·밝기가 가장 가까운 곡을 고르고, 레퍼런스가 컷 전환의 절반 이상에 소리를 넣었으면 장면 전환마다 휙 소리, 첫 화면·인용에 팝, 목록 항목에 클릭, 큰 숫자에 알림음을 넣는다. 말할 때는 배경음이 자동으로 내려간다. 고른 이유는 제작 기록과 `soundUsed`에 남는다.
 - 음악·효과음 태그: 곡은 `bpm:<숫자>`, `bright:<Hz>`, `title:<제목>`, 효과음은 `role:transition|pop|tick|ding`. 새로 넣을 때 이 태그를 붙인다.
 - 출처: Mixkit 무료 음악·효과음(상업적 이용·SNS 영상 허용, TV·게임·음반은 안 됨, https://mixkit.co/license/). Pixabay Music·유튜브 오디오 보관함도 쓸 수 있다. 인스타그램 앱 음악 목록의 곡은 파일로 넣지 않는다.

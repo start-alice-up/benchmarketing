@@ -38,7 +38,7 @@ export function pickSound(P, refAudio) {
     if (best) { S.bgm = best.id; S.why.push(`중점 레퍼런스 배경음 ${bpm}BPM·밝기 ${bright}Hz → 가장 가까운 '${tag(best, "title") || best.file}'(${tag(best, "bpm")}BPM)`); }
     // 레퍼런스에서 잰 '말보다 몇 dB 작게'를 따른다(없으면 18dB). 너무 크거나 작지 않게 14~24dB
     const u = keys.map(k => refAudio[k].music_under_voice_db).filter(x => typeof x == "number");
-    if (u.length) { S.under = Math.min(18, Math.max(12, Math.round(u.sort((a, b) => a - b)[u.length >> 1]))); S.why.push(`배경음 크기: 말보다 ${S.under}dB 작게(레퍼런스 측정값)`); }
+    if (u.length) { S.under = Math.min(16.5, Math.max(12, Math.round(u.sort((a, b) => a - b)[u.length >> 1]))); S.why.push(`배경음 크기: 말보다 ${S.under}dB 작게(레퍼런스 측정값)`); }
   } else S.why.push("중점 레퍼런스에 배경음이 없어 깔지 않습니다");
   const atCuts = keys.map(k => refAudio[k].sfx_at_cuts).filter(x => typeof x == "number");
   if (atCuts.length && atCuts[0] >= 0.5) { S.sfx.transition = sfx("transition")?.id; S.why.push(`레퍼런스가 컷 전환의 ${Math.round(atCuts[0] * 100)}%에서 소리를 넣음 → 장면 전환마다 효과음`); }

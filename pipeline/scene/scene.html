@@ -39,9 +39,9 @@ html,body{margin:0;background:#000}
 /* 자막: 흰 글자에 검은 바탕 한 줄 */
 #cap{position:absolute;left:84px;right:84px;top:1320px;text-align:left;font-size:66px;font-weight:700;line-height:1.44;letter-spacing:-1.8px;word-break:keep-all}
 #cap span{background:#000;padding:4px 16px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-#cap span.hl{background:var(--alert);color:#fff;font-weight:800}
+/* 자막은 한 가지 모양으로만(색이 문장마다 바뀌지 않게) */
 /* 진행자(묻는 말)는 색 바탕으로 구분 */
-#cap span.q{background:var(--accent);color:var(--on,#111);font-weight:600}
+
 #stage.endcap #cap{text-align:center}
 /* 표지: 프로필 격자에서 가운데만 잘려 보이므로 글자를 가운데 높이에 크게 둔다 */
 #stage.cover #dim.on{background:linear-gradient(#0007,#000a 45%,#000c)}
