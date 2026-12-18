@@ -69,6 +69,7 @@ const api = {
     // 고친 대본 저장
     if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan?.[i] && l) { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; } });
     // 문장별 화자·미디어 선택
+    if (b.layout && typeof b.layout == "object") { p.layout = { ...b.layout, lock: true }; p.coverFiles = []; }
     if (Array.isArray(b.staging)) b.staging.forEach((s, i) => { if (p.plan?.[i]) { p.plan[i].speaker = s.speaker || null; p.plan[i].expr = s.expr || "neutral"; p.plan[i].turns = Array.isArray(s.turns) ? s.turns.map(t => ({ speaker: t.speaker || null, expr: t.expr || "neutral", ...(t.voice ? { voice: t.voice } : {}) })) : undefined; p.plan[i].media = s.media?.file ? s.media : null; } });
     save(p); return { ok: true }; },
   "POST /api/rename": b => { const p = load(b.id); p.name = String(b.name).slice(0, 60); save(p); return { ok: true }; },
@@ -102,7 +103,9 @@ const api = {
       // 사용자가 대본을 고쳤으면: 고친 내용을 learn/ 에 남기고, 고친 문장에 맞게 화면을 다시 짠 뒤 제작한다
       { const an = await import("./pipeline/analyze.mjs"); try { if (an.learnEdits(pdir(p.id))) log("고친 대본을 대본 방향 자료에 남김"); } catch {}
         const q0 = load(p.id), cur = (q0.plan || []).map(x => String(x.line).replace(/<[^>]+>/g, "")).join("\n");
-        if (q0.stagedFor != null && q0.stagedFor != cur) { try { await an.restage(pdir(p.id), pr, log); } catch (e) { log("화면 다시 짜기 실패(그대로 제작): " + String(e.message || e).slice(-120)); } } }
+        if (q0.stagedFor != null && q0.stagedFor != cur) { try { await an.restage(pdir(p.id), pr, log); } catch (e) { log("화면 다시 짜기 실패(그대로 제작): " + String(e.message || e).slice(-120)); } }
+        // 화면 틀(고정판/장면 카드)은 중점 레퍼런스의 디자인에서 정한다. 대본이 바뀌었거나 아직 없으면 다시 정한다
+        const q1 = load(p.id); if (q1.layout?.lock !== true && q1.layoutFor != cur) { try { await an.layout(pdir(p.id), log); } catch (e) { log("화면 틀 정하기 실패(그대로 제작): " + String(e.message || e).slice(-120)); } } }
       await mod.produce(pdir(p.id), pr, log);
       const q = load(p.id); if (q.covers?.length) { const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); } }); return { ok: true }; },
   // 이번 음성이 마음에 안 들 때: 지금 대본의 음성을 전부 버리고 다시는 쓰지 않는다(다음 제작에서 새로 만든다)
@@ -112,6 +115,10 @@ const api = {
     return { ok: true, out: String(r.out || "").trim() }; },
   "POST /api/restage": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
     startJob(p.id, "restage", async log => { const pr = profiles().find(x => x.id == p.profile); const m = await import("./pipeline/analyze.mjs"); m.learnEdits(pdir(p.id)); await m.restage(pdir(p.id), pr, log); }); return { ok: true }; },
+  "POST /api/layout": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
+    startJob(p.id, "layout", async log => { const m = await import("./pipeline/analyze.mjs"); await m.layout(pdir(p.id), log); }); return { ok: true }; },
+  "POST /api/thumb1": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
+    const { thumbOne } = await import("./pipeline/thumbs.mjs"); return { ok: true, file: await thumbOne(pdir(p.id), profiles().find(x => x.id == p.profile), b.i | 0) }; },
   "POST /api/covers": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
     startJob(p.id, "covers", async log => { const pr = profiles().find(x => x.id == p.profile); const m = await import("./pipeline/analyze.mjs"); await m.covers(pdir(p.id), pr, log);
       const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); }); return { ok: true }; },

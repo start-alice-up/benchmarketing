@@ -1,9 +1,21 @@
 {
- "default": "orca-analyst",
+ "default": "q-analyst",
  "list": [
   {
+   "id": "q-analyst",
+   "name": "해설자",
+   "engine": "qwen1",
+   "speed": 1.0
+  },
+  {
+   "id": "q-host",
+   "name": "진행자",
+   "engine": "qwen1",
+   "speed": 1.0
+  },
+  {
    "id": "orca-analyst",
-   "name": "해설자 · orca",
+   "name": "해설자 · Chatterbox",
    "engine": "chatterbox",
    "speed": 1,
    "pack": "orca",
@@ -11,7 +23,7 @@
   },
   {
    "id": "orca-host",
-   "name": "진행자 · orca",
+   "name": "진행자 · Chatterbox",
    "engine": "chatterbox",
    "speed": 1,
    "pack": "orca",
@@ -83,7 +95,7 @@
   }
  ],
  "roles": {
-  "host": "orca-host",
-  "analyst": "orca-analyst"
+  "analyst": "q-analyst",
+  "host": "q-host"
  }
 }

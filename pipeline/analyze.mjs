@@ -166,6 +166,39 @@ export function learnEdits(dir) {
   mkdirSync(LEARN, { recursive: true }); writeJ(f, all); return true;
 }
 // 대본을 고친 뒤: 고친 문장에 맞게 화면 글(data)·장면 종류·넣을 자료·말하는 사람(turns)을 다시 짠다. 문장은 건드리지 않는다.
+// 화면 틀을 중점 레퍼런스에 맞춘다. 레퍼런스가 "고정 제목 + 채워지는 목록"이면 board, 장면마다 카드가 바뀌면 scenes.
+export async function layout(dir, log = () => {}) {
+  const pf = path.join(dir, "project.json"), P = readJ(pf); if (!P.plan?.length) return;
+  const k = Object.keys(P.ra || {})[0], R = k && P.ra[k]; if (!R?.design) { log("레퍼런스 디자인 분석이 없어 화면 틀은 그대로 둡니다"); return; }
+  log("화면 틀을 중점 레퍼런스에 맞추는 중…");
+  const j = await askJSON({ dir, name: "layout", log, check: x => !["board", "scenes"].includes(x.type) ? "type은 board 또는 scenes" : x.type == "board" && (!x.title || !Array.isArray(x.items) || !x.items.length) ? "board면 title과 items가 있어야 함" : null,
+    prompt: `인스타그램 릴스의 화면 틀을 중점 레퍼런스와 같게 정합니다. 내용은 우리 대본, 틀(글자 자리·색·굵기·움직이는 방식)은 레퍼런스입니다.
+
+## 중점 레퍼런스의 화면
+${JSON.stringify({ design: R.design, format: R.format, thumb: R.thumb })}
+
+## 우리 대본(문장 번호)
+${P.plan.map((p, i) => `${i + 1}. ${strip(p.line)}`).join("\n")}
+
+## 넣은 파일
+${(P.sources || []).join("\n") || "(없음)"}
+
+## 고를 것
+- type: 레퍼런스가 "화면 위에 제목이 고정되고 목록·글이 말에 맞춰 하나씩 쌓이는" 꼴이면 "board". 장면마다 큰 글자 카드가 통째로 바뀌는 꼴이면 "scenes".
+- board일 때:
+  - kicker: 제목 윗줄의 작은 글(레퍼런스 윗줄과 같은 역할, 14자 이내).
+  - title: 고정 제목 한 줄(12자 안팎). 레퍼런스가 숫자·낱말 하나만 다른 색으로 키웠다면 같은 자리를 <mark>…</mark>로 감쌉니다.
+  - colors: {"title":"제목 색","mark":"강조 색"} — 레퍼런스 색 그대로(#RRGGBB).
+  - icons: 제목 아래에 둘 로고·아이콘 파일(레퍼런스에 있을 때만, 넣은 파일 중 1~2개).
+  - items: 말하는 순서대로 화면에 쌓일 줄. [{"line":문장 번호,"key":"그 문장에서 이 줄이 나올 때 말하는 낱말(문장에 있는 그대로)","text":"화면 글(14자 이내, 대본에 있는 사실만)"}]. 레퍼런스가 번호 목록이면 4~10줄, 한 문장에서 여러 줄이 나와도 됩니다. 광고 문장은 넣지 않습니다.
+  - endLabel: 레퍼런스가 끝에 댓글·팔로우 안내 라벨을 띄우면 같은 역할의 한 줄(없으면 빈칸).
+- 레퍼런스의 약점(drop)에 적힌 것은 따라 하지 않습니다(글씨가 작다면 키웁니다).
+
+JSON만 답합니다: {"type":"board","kicker":"","title":"","colors":{"title":"#","mark":"#"},"icons":[""],"items":[{"line":1,"key":"","text":""}],"endLabel":"","why":"레퍼런스의 무엇을 옮겼는지 한 줄"}` });
+  const Q = readJ(pf); Q.layout = j; Q.layoutFor = Q.plan.map(p => strip(p.line)).join("\n"); Q.coverFiles = []; writeJ(pf, Q);
+  log(`화면 틀: ${j.type == "board" ? "고정 제목 + 채워지는 목록" : "장면 카드"} — ${j.why || ""}`);
+}
+
 export async function restage(dir, profile, log) {
   const pf = path.join(dir, "project.json"), P = readJ(pf); if (!P.plan?.length) throw new Error("먼저 기획을 만들어 주세요.");
   log("고친 대본에 맞춰 화면 다시 짜는 중…");

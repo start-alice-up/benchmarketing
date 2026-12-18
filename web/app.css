@@ -242,3 +242,6 @@ ul.plain{margin:0;padding-left:18px;display:grid;gap:4px}
 .srct.svg img{object-fit:contain;padding:8px;background:#2b2f36}
 .srct figcaption{font-size:10px;line-height:14px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 small.from{color:var(--bl);display:block;margin-top:4px}
+
+.thimg{position:relative}.thimg .real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.th.busy .thimg::after{content:"";position:absolute;right:8px;top:8px;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.th .chips .chip.b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.th .chips .ib{flex:none}

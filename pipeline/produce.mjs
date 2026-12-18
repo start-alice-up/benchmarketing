@@ -7,16 +7,26 @@ import { askJSON } from "./ai.mjs";
 import { refTable, styleNote } from "./analyze.mjs";
 import { duration, frames, lufs } from "./media.mjs";
 import { must, readJ, writeJ, pad, existsSync, ENV } from "./util.mjs";
-import { coverBg, coverScene } from "./thumbs.mjs";
+import { coverBg, coverScene, coverBoard } from "./thumbs.mjs";
 import { measureRefs, pickSound, mixSound } from "./sound.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = createRequire(import.meta.url)("playwright-core");   // 상위 폴더(benchmarketing)의 node_modules 사용
-const FPS = 30, W = 1080, H = 1920, GAP = 0.24, TURN_GAP = 0.13;   // 파일럿의 말 사이 간격(0.12~0.145초)에 맞춤
+const FPS = 30, W = 1080, H = 1920; let GAP = 0.24, TURN_GAP = 0.13;   // 파일럿의 말 사이 간격(0.12~0.145초)에 맞춤
 // 표시용 태그를 지운 읽을 글. 강조 표시는 그냥 떼고(띄어쓰기를 만들지 않음), 줄바꿈만 띄어쓰기로 바꾼다
 const plain = s => String(s).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/○+/g, " ").replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").trim();
 // 한 줄을 문장으로 나눈다(화면의 문장별 화자 선택과 같은 규칙)
 // 문장부호로 나누되, 한두 낱말짜리 토막("코다이.")은 앞 문장에 붙인다 — 따로 읽히면 발음이 뭉개진다
+// 고정판(P.layout.type == "board"): 항목마다 나오는 시각을 단다. key 낱말을 말하는 순간, 없으면 그 문장이 시작할 때
+export function boardData(P, scenes, dir) { const L = P.layout; if (!L || L.type != "board" || !(L.items || []).length) return null;
+  const bare = x => String(x || "").replace(/[^0-9A-Za-z가-힣]/g, ""), src = f => { const p = f && path.join(dir, "src", path.basename(f)); return p && existsSync(p) ? pathToFileURL(p).href : null; };
+  let prev = 0; const items = L.items.map(it => { const S = scenes[Math.min(scenes.length - 1, Math.max(0, (it.line | 0) - 1))] || {}, W = S.words || [], k = bare(it.key);
+    let w = k ? W.find((x, i) => x.s >= prev - 0.01 && bare(W.slice(i, i + 3).map(y => y.w).join("")).startsWith(k.slice(0, Math.max(2, Math.min(4, k.length))))) : null;
+    const t = Math.max(prev, w ? w.s : (S.speak?.[0] ?? S.start ?? 0)); prev = t + 0.05; return { text: it.text, t: +t.toFixed(2) }; });
+  const last = scenes.at(-1), adLast = last?.scene == "cta", endS = adLast ? scenes.at(-2) : last;
+  // 마지막 줄이 "고정댓글 안내 + 팔로우 + 광고"처럼 여러 문장이면 광고 화면은 마지막 문장에서만 나오고, 그 앞 문장 동안은 판과 끝 라벨이 남는다
+  const tn = adLast ? last.turns || [] : [], multi = tn.length > 1, adAt = multi ? Math.max(last.start, tn.at(-2).e - 0.1) : last?.start;
+  return { ...L, items, icons: (L.icons || []).map(src).filter(Boolean), adLast, adAt, endAt: L.endLabel ? +((multi ? last.speak?.[0] ?? last.start : endS?.speak?.[0] ?? endS?.start ?? 0) + 0.2).toFixed(2) : null }; }
 const sentences = s => plain(s).split(/(?<=[.?!])\s+/).filter(Boolean).reduce((a, x) => { if (a.length && x.replace(/[^0-9A-Za-z가-힣]/g, "").length < 6) a[a.length - 1] += " " + x; else a.push(x); return a; }, []);
 // 말투: 캐릭터의 기본 말투 + 표정에 따른 변화 → edge-tts 의 속도·높낮이·세기
 const STYLES = { normal: [0, 0], bright: [4, 22], calm: [-6, -14], cute: [6, 40], heavy: [-4, -26] };       // [속도 %, 높낮이 Hz]
@@ -82,12 +92,20 @@ export async function produce(dir, profile, log) {
     catch (e) { log("구글 음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
   }
   // Qwen3-TTS 음성 복제(Orca-Reels 파일럿과 같은 방식): engine 이 qwen 인 목소리. voice/voices/<이름>/ref.wav + ref.txt
+  GAP = 0.24; TURN_GAP = 0.13;
   const qwPy = path.join(root, "tools", "qw", "Scripts", "python.exe"), qdOf = v => v ? path.join(root, "voice", "voices", v.ref || v.id) : ""; let qd = qdOf(pick);
   // 2인 대화: 문장에 역할(host 진행자 / analyst 해설자)이 있으면 voices.json 의 roles 가 가리키는 목소리로 읽는다
   const roles = vcAll.roles || {}, dialog = units.some(u => u.role);
   if (dialog) { pick = (vcAll.list || []).find(x => x.id == roles.analyst) || pick; qd = qdOf(pick);
     for (const u of units) { const d = path.join(root, "voice", "voices", roles[u.role || "analyst"] || ""); if (existsSync(path.join(d, "ref.wav"))) { u.ref = path.join(d, "ref.wav"); u.ref_text = path.join(d, "ref.txt"); } }
     writeFileSync(path.join(out, "lines.json"), JSON.stringify(units)); }
+  // 기본 엔진(engine: "qwen1"): 사용자가 고른 08:50 영상의 음성 코드 그대로(tts_qwen_v1.py). 문장마다 한 목소리로 읽고, 문장 사이 쉼은 고정값(GAP·TURN_GAP)
+  if (!made && profile?.tts != "edge" && pick?.engine == "qwen1" && existsSync(qwPy) && existsSync(path.join(qd, "ref.wav")) && !units.some(u => u.speaker)) {
+    log(`목소리: ${pick.name}`);
+    try { rmSync(path.join(out, "tts", "gaps.json"), { force: true }); GAP = 0.3; TURN_GAP = 0.16;   // 그때 영상의 문장 사이 쉼
+      await must(qwPy, [path.join(here, "tts_qwen_v1.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 3000000 }); made = true; }
+    catch (e) { log("음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
+  }
   // Chatterbox Multilingual V3: engine 이 chatterbox 인 목소리. 후보 2개 중 대본 일치·화자 유사도·높낮이로 고르고, 문장 사이 쉼(gaps.json)은 중점 레퍼런스에서 추정한다
   const cbPy = path.join(root, "tools", "cb", "Scripts", "python.exe");
   if (!made && profile?.tts != "edge" && pick?.engine == "chatterbox" && existsSync(cbPy) && existsSync(path.join(qd, "ref.wav")) && !units.some(u => u.speaker)) {
@@ -164,7 +182,8 @@ export async function produce(dir, profile, log) {
 
   // 2) 장면 캡처
   log(`장면 그리는 중… (${Math.round(dur)}초 · ${scenes.length}장면)`);
-  const data = { who: profile?.handle || profile?.name || "", disclaimer: profile?.disclaimer || "", theme: profile?.theme, dur, scenes, chars: cast };
+  const board = boardData(P, scenes, dir);
+  const data = { board, who: profile?.handle || profile?.name || "", disclaimer: profile?.disclaimer || "", theme: profile?.theme, dur, scenes, chars: cast };
   const fdir = path.join(out, "_frames"); mkdirSync(fdir, { recursive: true });
   const browser = await chromium.launch({ channel: "msedge" });
   try {
@@ -172,7 +191,7 @@ export async function produce(dir, profile, log) {
     await page.goto(pathToFileURL(path.join(here, "scene", "scene.html")).href);
     await page.evaluate(() => document.fonts.ready);
     const shot = async (tt, f) => { await page.evaluate(x => window.seek(x), tt); await page.screenshot({ path: f, clip: { x: 0, y: 0, width: W, height: H }, type: "jpeg", quality: 92 }); };
-    if (P.cover) { await page.evaluate(d => window.setup(d), { ...data, cover: true, dur: 1, scenes: [coverScene(P.cover, coverBg(P, dir))] });
+    if (P.cover) { await page.evaluate(d => window.setup(d), { ...data, board: coverBoard(P, dir, P.cover), cover: true, dur: 1, scenes: [coverScene(P.cover, coverBg(P, dir))] });
       await shot(0.5, path.join(out, "cover.jpg")); P.coverFile = `/work/${P.id}/out/cover.jpg`; }
     await page.evaluate(d => window.setup(d), data);
     const n = Math.round(dur * FPS);

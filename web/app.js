@@ -421,16 +421,24 @@ async function drawAnalysis() {
 }
 
 // ── 썸네일 ──
-// 글자를 고치면 미리보기에 바로 보이고 잠시 뒤 저장된다. 이미지 파일은 제작을 누르거나 영상을 만들 때 그린다.
+// 글자를 고치면 미리보기에 바로 보이고, 잠시 뒤 저장되면서 그 표지의 실제 이미지를 다시 그려 보여 준다. 내려받기는 언제든 지금 글자 그대로.
 let TH_T = null, TH_CUR = 0;
 const thRead = () => [...document.querySelectorAll("#thMine .th")].map((el, i) => ({ ...(P.covers?.[i] || {}), band: el.querySelector("[data-f=band]").value, l1: el.querySelector("[data-f=l1]").value, l2: el.querySelector("[data-f=l2]").value }));
 const thBgUrl = () => { const v = $("thBg").value, f = v == "none" ? "" : v || (P.plan || []).map(p => p.media).find(m => m?.file && m.place == "bg" && /\.(jpe?g|png|webp)$/i.test(m.file))?.file; return f ? `/work/${P.id}/src/${encodeURIComponent(f)}` : ""; };
 async function thSave() { clearTimeout(TH_T); TH_T = null; if (!P) return; P.covers = thRead(); P.cover = P.covers[TH_CUR] || P.covers[0]; P.coverBg = $("thBg").value; P.coverFiles = [];
-  try { await api("/api/update", { id: P.id, covers: P.covers, cover: TH_CUR, coverBg: P.coverBg }); } catch (e) { toast(e.message); } }
+  try { await api("/api/update", { id: P.id, covers: P.covers, cover: TH_CUR, coverBg: P.coverBg }); } catch (e) { toast(e.message); return; }
+  const todo = TH_ALL ? P.covers.map((_, i) => i) : [...TH_Q]; TH_ALL = false; TH_Q.clear(); for (const i of todo) await thReal(i); }
+// 실제 이미지(영상 표지와 같은 그림)를 그려 카드에 올린다. 그리는 사이 글자가 또 바뀌었으면 버린다.
+let TH_Q = new Set(), TH_ALL = false; const TH_V = {};
+async function thReal(i) { const el = document.querySelectorAll("#thMine .th")[i]; if (!el || !P.covers?.[i]) return null; const v = TH_V[i] = (TH_V[i] || 0) + 1; el.classList.add("busy");
+  try { const r = await api("/api/thumb1", { id: P.id, i }); if (TH_V[i] != v) return null; P.coverFiles = P.coverFiles || []; P.coverFiles[i] = r.file;
+    const im = el.querySelector(".real"); im.src = r.file; im.hidden = false; return r.file; } catch (e) { toast(e.message, 4000); return null; } finally { if (TH_V[i] == v) el.classList.remove("busy"); } }
+async function thDown(i) { if (TH_T) { TH_Q.add(i); await thSave(); } const f = (!TH_Q.has(i) && !document.querySelectorAll("#thMine .th")[i]?.querySelector(".real").hidden && P.coverFiles?.[i]) || await thReal(i); if (!f) return;
+  const a = document.createElement("a"); a.href = f; a.download = `thumbnail_${i + 1}.jpg`; document.body.appendChild(a); a.click(); a.remove(); }
 function thEdit(i) { const el = document.querySelectorAll("#thMine .th")[i], g = f => el.querySelector(`[data-f=${f}]`).value;
   el.querySelector(".pv i").textContent = g("band"); el.querySelector(".pv i").hidden = !g("band"); el.querySelector(".pv b").textContent = g("l1"); el.querySelector(".pv .l2").textContent = g("l2");
-  clearTimeout(TH_T); TH_T = setTimeout(thSave, 700); }
-function thDirty() { document.querySelectorAll("#thMine .pv").forEach(p => p.style.backgroundImage = thBgUrl() ? `url("${thBgUrl()}")` : "none"); clearTimeout(TH_T); TH_T = setTimeout(thSave, 300); }
+  el.querySelector(".real").hidden = true; TH_V[i] = (TH_V[i] || 0) + 1; TH_Q.add(i); clearTimeout(TH_T); TH_T = setTimeout(thSave, 700); }
+function thDirty() { document.querySelectorAll("#thMine .pv").forEach(p => p.style.backgroundImage = thBgUrl() ? `url("${thBgUrl()}")` : "none"); document.querySelectorAll("#thMine .real").forEach(x => x.hidden = true); TH_ALL = true; clearTimeout(TH_T); TH_T = setTimeout(thSave, 300); }
 function thAdd() { P.covers = [...thRead(), { band: "", l1: "", l2: "", type: "직접" }]; drawThumb(); thSave(); }
 function thDel(i) { const c = thRead(); c.splice(i, 1); P.covers = c; if (TH_CUR >= c.length) TH_CUR = 0; drawThumb(); thSave(); }
 function thPick(i) { TH_CUR = i; document.querySelectorAll("#thMine .th").forEach((el, k) => { el.classList.toggle("on", k == i); el.querySelector(".sel").hidden = k != i; }); thSave(); }
@@ -447,8 +455,8 @@ function drawThumb() {
   const list = P.covers || (P.cover ? [P.cover] : []); TH_CUR = Math.max(0, list.findIndex(c => c.l1 == P.cover?.l1 && c.l2 == P.cover?.l2));
   const bg = thBgUrl();
   $("thMine").style.cssText = `--pbg:${th.bg || "#0b0d12"};--pac:${th.accent || "#ffd60a"};--pink:${th.ink || "#fff"}`;
-  $("thMine").innerHTML = list.map((c, i) => `<div class="card th${i == TH_CUR ? " on" : ""}"><button class="thimg" onclick="thPick(${i})"><div class="pv" style="background-image:${bg ? `url('${bg}')` : "none"}"><i${c.band ? "" : " hidden"}>${esc(c.band || "")}</i><b>${esc(c.l1 || "")}</b><b class="l2">${esc(c.l2 || "")}</b></div></button>
-      <div class="cb"><div class="chips" style="flex-wrap:nowrap">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}<span class="chip g sel"${i == TH_CUR ? "" : " hidden"}>선택</span><div class="grow"></div>${P.coverFiles?.[i] ? `<a class="ib s" title="이미지" href="${P.coverFiles[i]}" download="thumbnail_${i + 1}.jpg">${ms("download")}</a>` : ""}<button class="ib s" title="삭제" onclick="thDel(${i})">${ms("close")}</button></div>
+  $("thMine").innerHTML = list.map((c, i) => `<div class="card th${i == TH_CUR ? " on" : ""}"><button class="thimg" onclick="thPick(${i})"><div class="pv" style="background-image:${bg ? `url('${bg}')` : "none"}"><i${c.band ? "" : " hidden"}>${esc(c.band || "")}</i><b>${esc(c.l1 || "")}</b><b class="l2">${esc(c.l2 || "")}</b></div><img class="real" alt=""${P.coverFiles?.[i] ? ` src="${P.coverFiles[i]}"` : " hidden"}></button>
+      <div class="cb"><div class="chips" style="flex-wrap:nowrap">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}<span class="chip g sel"${i == TH_CUR ? "" : " hidden"}>선택</span><div class="grow"></div><button class="ib s" title="내려받기" onclick="thDown(${i})">${ms("download")}</button><button class="ib s" title="삭제" onclick="thDel(${i})">${ms("close")}</button></div>
       <input class="in" data-f="band" value="${esc(c.band || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l1" value="${esc(c.l1 || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l2" value="${esc(c.l2 || "")}" oninput="thEdit(${i})">
       ${c.why ? `<small>${esc(c.why)}</small>` : ""}${c.from ? `<small class="from">${esc(c.from)}</small>` : ""}</div></div>`).join("") || '<div class="empty">없음</div>';
 }

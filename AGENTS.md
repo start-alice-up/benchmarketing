@@ -32,6 +32,7 @@
 | `POST /api/analyze {id}` | 기획(공식·대본·표지 문구·게시 글) |
 | `POST /api/thumbs {id}` | 표지 후보 그리기 |
 | `POST /api/render {id}` | 영상 제작 + 셀프 피드백 |
+| `POST /api/layout {id}` · `/api/thumb1 {id,i}` · `/api/voice-reject {id}` | 화면 틀을 레퍼런스에 맞춤 · 표지 한 장 바로 그리기 · 이번 음성 버리기 |
 | `POST /api/capcut {id}` | 캡컷 초안 |
 | `GET /api/prompt?id=` | 에이전트용 지시문 |
 | `GET /api/profiles` · `/api/voices` · `/api/theory` · `/api/assets?q=` | 프로필·목소리·이론·보관함 |
@@ -68,11 +69,13 @@ AI 답이 필요한 단계에서 `claude` 명령이 없으면 `work/<id>/ai_requ
 - 분석 탭(`POST /api/refan {id, perf}`): 성과 수치(조회·저장·공유)를 먼저 적는다. 조회 1,000 미만이면 "왜 안 됐는지"로 분석한다.
   첫 3초는 전체 프레임(`refs/<키>/hook/`)과 화면이 바뀐 시각(0.01초 단위)을 보고, 성공 공식 18·카피 7·후킹·형식 7·셀링포인트 17에 맞춰 적는다. 이론 목록은 `pipeline/refan.mjs`의 `THEORY`.
 - 분석 결과(가져올 것·뺄 것·표지 공식)는 기획(`/api/analyze`)에 자동으로 넘어간다. 분석을 먼저 하고 기획한다.
-- 썸네일 탭(`POST /api/thumbs {id, covers, bg}`): 표지 문구 후보를 전부 그려 고른다. 글자는 화면 가운데 높이에 크게(프로필 격자에서 잘리지 않게).
+- 썸네일 탭(`POST /api/thumbs {id, covers, bg}`): 표지 문구 후보를 전부 그려 고른다. 화면에서 글자를 고치면 0.7초 뒤 저장되고 그 표지만 실제 이미지로 다시 그려진다(`POST /api/thumb1 {id,i}` → `{file}`). 카드의 내려받기 버튼은 언제든 지금 글자 그대로 받는다. 글자는 화면 가운데 높이에 크게(프로필 격자에서 잘리지 않게).
 
 ## 음성
 
-- 기본 목소리는 Chatterbox Multilingual V3 음성 복제(`pipeline/tts_chatterbox.py`, 환경 `tools/cb`, 공식 저장소 최신판 — PyPI 0.1.7에는 V3가 없다). `voices.json`에서 `engine: "chatterbox"`. 유료 API·외부 서버 없이 이 PC에서 돈다.
+- **기본 목소리는 `engine: "qwen1"` — `pipeline/tts_qwen_v1.py`.** 사용자가 여러 엔진·설정을 들어 보고 고른 영상(2026-12-18 08:50, 커밋 96681a9)의 코드 그대로다: Qwen3-TTS 0.6B 음성 복제, 그래픽카드 bfloat16(실패하면 CPU), 문장마다 읽기, temperature 0.70, 받아쓰기 일치 0.9 미만이면 3번까지 다시, 문장 사이 쉼 고정(GAP 0.3 / TURN_GAP 0.16), 한 목소리. 이 파일과 값은 "개선"하지 않는다 — Chatterbox, 화자별 한 번에 읽기, 후보 선별, CPU float32 고정은 모두 사용자가 더 나쁘다고 했다. 바꾸려면 새 엔진으로 따로 추가하고 사용자가 들어 본 뒤에만 기본값을 바꾼다.
+- 아래 Chatterbox·Qwen(새 방식)은 목록에 남겨 둔 선택지다(`voices.json`의 `orca-*`).
+- (선택지) Chatterbox Multilingual V3 음성 복제(`pipeline/tts_chatterbox.py`, 환경 `tools/cb`, 공식 저장소 최신판 — PyPI 0.1.7에는 V3가 없다). `voices.json`에서 `engine: "chatterbox"`. 유료 API·외부 서버 없이 이 PC에서 돈다.
   - 화자마다 참조 WAV로 화자 프로필을 등록하고, 문장마다 억양이 다른 후보 2개(exaggeration 0.48 / 0.68)를 만들어 ① 받아쓰기와 대본 일치 ② 그 화자와의 유사도(다른 화자와의 차이) ③ 높낮이 폭이 너무 평평하거나 과하지 않음 으로 하나를 고른다. 둘 다 일치 0.85 미만이면 시드를 바꿔 2개씩 두 번 더 만든다.
   - 말머리·말끝: 앞 35ms·뒤 65ms 여유와 8ms 페이드를 남기고 자른다. 문장 안쪽 호흡은 건드리지 않는다.
   - 문장 사이 쉼: 중점 레퍼런스 영상의 쉼 길이에서 추정(0.16~0.30초)해 `out/tts/gaps.json`에 적는다. 질문 뒤 답은 ×0.85, 그 밖은 ×1.10. `produce.mjs`는 이 값을 쓰고, 화자가 바뀌는 자리는 최소 0.2초를 지킨다. 화자 전환을 이보다 줄이지 않는다(앞말이 끊기고 기계음이 난다).
@@ -127,6 +130,14 @@ AI 답이 필요한 단계에서 `claude` 명령이 없으면 `work/<id>/ai_requ
 - 출처: Mixkit 무료 음악·효과음(상업적 이용·SNS 영상 허용, TV·게임·음반은 안 됨, https://mixkit.co/license/). Pixabay Music·유튜브 오디오 보관함도 쓸 수 있다. 인스타그램 앱 음악 목록의 곡은 파일로 넣지 않는다.
 - 끄기: `POST /api/update {id, sound:{off:true}}`, 곡 지정: `sound:{bgm:"<에셋id>"}` 또는 `"none"`, 효과음만 끄기: `sound:{sfx:false}`.
 - 보관함의 mp3·wav는 커밋되지 않는다(.gitignore). 새 PC에서는 `index.json`의 `source`에서 다시 받는다.
+
+## 화면 틀은 중점 레퍼런스를 따른다
+
+- 기획·대본이 정해지면 `pipeline/analyze.mjs`의 `layout()`이 중점 레퍼런스의 디자인 분석(`ra.<키>.design`: 글자 자리·색·굵기·자막 방식)을 읽어 `P.layout`을 정한다. 제작 때 자동으로 돌고(`layoutFor`가 지금 대본과 다르면), 따로 돌리려면 `POST /api/layout {id}`.
+- `type: "board"`(고정판): 레퍼런스가 "위에 고정 제목 + 말에 맞춰 채워지는 번호 목록"일 때. 영상 내내 윗줄 작은 글(`kicker`) · 굵은 외곽선 제목(`title`, `<mark>`는 강조색) · 로고 줄(`icons`) · 번호 목록(`items[{line,key,text}]`)이 같은 자리에 있고, `key` 낱말을 말하는 순간 그 줄이 채워진다(지금 줄은 제목 색, 지난 줄은 흰색). 말자막은 없다(목록이 자막 역할). 끝 라벨(`endLabel`)은 마지막 줄의 첫 문장부터, 광고 화면은 마지막 문장에서만 나온다. 색은 레퍼런스 색(`colors`). 표지도 같은 판으로 그린다(띠 = 윗줄, l1 = 제목, l2 = 강조 줄, 목록은 번호만).
+- `type: "scenes"`: 장면마다 큰 글자 카드가 바뀌는 예전 방식.
+- 손으로 정하려면 `POST /api/update {id, layout:{…}}`(잠겨서 자동으로 다시 정하지 않는다).
+- 새 레퍼런스가 이 둘 어디에도 안 맞으면(예: 화면 분할, 채팅 말풍선) `scene.html`에 틀을 하나 더 만들고 `layout()`의 선택지에 넣는다. 내용만 바꾸고 틀은 레퍼런스에서 가져온다는 원칙은 같다.
 
 ## 화면 원칙
 
