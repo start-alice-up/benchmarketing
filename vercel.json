@@ -3,11 +3,11 @@
   "buildCommand": "",
   "outputDirectory": "web",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://SERVER_HOST/api/:path*" },
-    { "source": "/work/:path*", "destination": "https://SERVER_HOST/work/:path*" },
-    { "source": "/voice/:path*", "destination": "https://SERVER_HOST/voice/:path*" },
-    { "source": "/assets/:path*", "destination": "https://SERVER_HOST/assets/:path*" },
-    { "source": "/profiles/:path*", "destination": "https://SERVER_HOST/profiles/:path*" },
-    { "source": "/chars.js", "destination": "https://SERVER_HOST/chars.js" }
+    { "source": "/api/:path*", "destination": "https://penny-fighters-actively-adjust.trycloudflare.com/api/:path*" },
+    { "source": "/work/:path*", "destination": "https://penny-fighters-actively-adjust.trycloudflare.com/work/:path*" },
+    { "source": "/voice/:path*", "destination": "https://penny-fighters-actively-adjust.trycloudflare.com/voice/:path*" },
+    { "source": "/assets/:path*", "destination": "https://penny-fighters-actively-adjust.trycloudflare.com/assets/:path*" },
+    { "source": "/profiles/:path*", "destination": "https://penny-fighters-actively-adjust.trycloudflare.com/profiles/:path*" },
+    { "source": "/chars.js", "destination": "https://penny-fighters-actively-adjust.trycloudflare.com/chars.js" }
   ]
 }
