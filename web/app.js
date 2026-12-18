@@ -115,7 +115,7 @@ function render() {
   ["refList", "srcs", "result", "fbList", "formula", "pairs", "finalScript", "resScript", "f10", "plan", "unv", "kitBox", "cast", "timeline", "score", "note", "fbFilter", "hook"].forEach(id => $(id).innerHTML = "");
   $("finalMeta").textContent = ""; $("dlBtn").hidden = true; $("tlCard").hidden = true; $("rsCard").hidden = true;
   if (!P) return route();
-  drawAnalysis(); drawThumb(); drawVoice();
+  drawAnalysis(); drawThumb(); drawVoice(); drawAgent();
   const V = P.vids || {}, refs = refKeys(), out = outKey(), lock = P.state != "new";
 
   // 소재
@@ -290,6 +290,19 @@ let infoT; function saveInfo() { if (!P) return; clearTimeout(infoT);
 async function addFiles(list) { if (!P || !list.length) return; let k = 0;
   for (const f of list) { k++; showJob({ logs: [`업로드 ${k}/${list.length} · ${f.name}`] }); try { await upload(f); } catch (e) { toast(e.message, 3500); } }
   await load(P.id); }
+let agT; function agentOf() { return { topic: $("agTopic").value, account: $("agAccount").value, ego: $("agEgo").value, count: $("agCount").value }; }
+async function drawRights() { if (!P) return; let A = []; try { A = (await api("/api/rights?id=" + encodeURIComponent(P.id))).assets; } catch (e) { }
+  const bad = A.filter(a => !a.ok).length;
+  $("rtSum").innerHTML = A.length ? `<span class="chip g">${A.length - bad}</span>${bad ? `<span class="chip r">${bad}</span>` : ""}` : "";
+  $("rights").innerHTML = A.length ? `<tr><th>자료</th><th>종류</th><th>라이선스</th><th>출처</th></tr>` + A.map(a => `<tr><td>${esc(a.file.split("/").pop().replace(/^[0-9a-f]{10}_/, ""))}</td><td>${esc(a.kind)}</td><td><span class="chip ${a.ok ? "g" : "r"}">${esc(a.license || "확인 필요")}</span></td><td>${/^https?:/.test(a.source) ? `<a href="${esc(a.source)}" target="_blank" rel="noopener">${esc(a.source.replace(/^https?:\/\//, "").slice(0, 48))}</a>` : esc(a.source || "")}</td></tr>`).join("") : '<tr><td class="empty">없음</td></tr>'; }
+function drawSteps() { const perf = Object.values(P.perf || {}).some(x => x && Object.values(x).some(v => v !== "" && v != null));
+  const S = [["레퍼런스", (P.links || []).length], ["성과", perf], ["사실", (P.info || "").trim()], ["자료", (P.sources || []).length], ["분석", Object.keys(P.ra || {}).length], ["기획", (P.plan || []).length], ["썸네일", (P.coverFiles || []).length], ["영상", outKey()], ["검수", (P.fb || []).length]];
+  $("agSteps").innerHTML = S.map(([t, ok]) => `<span class="chip ${ok ? "g" : ""}">${ok ? ms("check", "sm") : ""}${t}</span>`).join(""); }
+async function drawAgent() { if (!P) return; const a = P.agent || {}; drawSteps(); drawRights();
+  if (document.activeElement?.closest?.(".agrow") == null) { $("agTopic").value = a.topic || ""; $("agAccount").value = a.account || ""; $("agEgo").value = a.ego || ""; $("agCount").value = a.count || ""; }
+  try { $("agPrompt").value = (await api("/api/prompt?id=" + encodeURIComponent(P.id))).prompt; } catch (e) { } }
+function saveAgent() { if (!P) return; clearTimeout(agT); agT = setTimeout(async () => { P.agent = agentOf(); try { await api("/api/update", { id: P.id, agent: P.agent }); await drawAgent(); } catch (e) { toast(e.message); } }, 500); }
+async function copyPrompt() { if (!P) return; clearTimeout(agT); P.agent = agentOf(); await api("/api/update", { id: P.id, agent: P.agent }); await drawAgent(); try { await navigator.clipboard.writeText($("agPrompt").value); toast("복사됨"); } catch (e) { $("agPrompt").select(); toast("복사 실패 · 직접 복사"); } }
 async function dupRun(id) { closeMenus(); try { const j = await api("/api/duplicate", { id }); await refresh(); await openRun(j.id); toast("복제됨"); } catch (e) { toast(e.message, 4000); } }
 $("dirIn").addEventListener("change", e => { addFiles([...e.target.files].filter(f => /^(image|video)\//.test(f.type) || /\.(mov|mp4|m4v|jpe?g|png|webp|svg|gif)$/i.test(f.name))); e.target.value = ""; });
 const drop = $("drop");

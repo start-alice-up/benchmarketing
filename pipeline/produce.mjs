@@ -11,7 +11,7 @@ import { coverBg, coverScene } from "./thumbs.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = createRequire(import.meta.url)("playwright-core");   // 상위 폴더(benchmarketing)의 node_modules 사용
-const FPS = 30, W = 1080, H = 1920, GAP = 0.3, TURN_GAP = 0.16;
+const FPS = 30, W = 1080, H = 1920, GAP = 0.24, TURN_GAP = 0.13;   // 파일럿의 말 사이 간격(0.12~0.145초)에 맞춤
 // 표시용 태그를 지운 읽을 글. 강조 표시는 그냥 떼고(띄어쓰기를 만들지 않음), 줄바꿈만 띄어쓰기로 바꾼다
 const plain = s => String(s).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/○+/g, " ").replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").trim();
 // 한 줄을 문장으로 나눈다(화면의 문장별 화자 선택과 같은 규칙)

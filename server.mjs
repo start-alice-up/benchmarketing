@@ -3,6 +3,7 @@
 import http from "node:http";
 import { cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { capcut } from "./pipeline/capcut.mjs";
+import { agentPrompt } from "./pipeline/agent_prompt.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJ, writeJ } from "./pipeline/util.mjs";
@@ -40,6 +41,7 @@ const api = {
     .sort((a, b) => b.ts - a.ts).map(p => ({ id: p.id, name: p.name, sub: subOf(p), state: p.state, created: p.created, profile: p.profile, refs: (p.links || []).length,
       dur: Object.values(p.vids || {}).find(v => v.role == "out")?.dur || null, score: p.state == "done" ? p.score || null : null })) }),
   "GET /api/project": q => { const p = load(q.id); return { project: { ...p, sub: subOf(p) }, job: jobOf(q.id) }; },
+  "GET /api/prompt": q => ({ prompt: agentPrompt(load(q.id)) }),
   "GET /api/profiles": () => ({ profiles: profiles() }),
   "GET /api/voices": () => { const c = readJ(path.join(ROOT, "voices.json"), { list: [] }), d = id => path.join(ROOT, "voice", "voices", id);
     const txt = id => { try { return readFileSync(path.join(d(id), "ref.txt"), "utf8").trim(); } catch { return ""; } };
@@ -50,6 +52,7 @@ const api = {
   "POST /api/update": b => { const p = load(b.id); for (const k of ["links", "materials", "info", "profile"]) if (b[k] !== undefined) p[k] = b[k];
     if (b.cast && typeof b.cast == "object") p.cast = Object.keys(b.cast).length ? b.cast : null;
     if (Number.isInteger(b.cover) && p.covers?.[b.cover]) { p.cover = p.covers[b.cover]; if (p.coverFiles?.[b.cover]) p.coverFile = p.coverFiles[b.cover]; }
+    if (b.agent && typeof b.agent == "object") p.agent = Object.fromEntries(["account", "topic", "ego", "count"].map(k => [k, String(b.agent[k] ?? "").slice(0, 300)]));
     if (b.perf && typeof b.perf == "object") p.perf = { ...(p.perf || {}), ...b.perf };
     if (Array.isArray(b.finalLines)) { p.final = { ...(p.final || {}), lines: b.finalLines.map(String) };
       if (b.applyFinal) { if (b.finalLines.length != (p.plan || []).length) throw new Error(`문장 수가 달라요 (수정 대본 ${b.finalLines.length} · 기획 ${(p.plan || []).length})`);
@@ -94,6 +97,7 @@ const api = {
     let mod; try { mod = await import("./pipeline/produce.mjs"); } catch (e) { p.state = "planned"; save(p); throw new Error("영상 제작 기능을 불러오지 못했어요: " + e.message); }
     startJob(p.id, "render", async log => { const pr = profiles().find(x => x.id == p.profile); await mod.produce(pdir(p.id), pr, log);
       const q = load(p.id); if (q.covers?.length) { const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); } }); return { ok: true }; },
+  "GET /api/rights": async q => { const lib = await import("./pipeline/assets.mjs"); return { assets: lib.find("", "").filter(a => (a.used || []).includes(q.id)).map(a => ({ id: a.id, file: a.file, kind: a.kind, source: a.source, license: a.license, ok: lib.licensed(a) })) }; },
   "GET /api/assets": async q => { const lib = await import("./pipeline/assets.mjs"); return { assets: lib.find(q.q || "", q.kind || "").slice(0, 60).map(a => ({ ...a, ok: lib.licensed(a) })) }; },
   "POST /api/asset-use": async b => { const lib = await import("./pipeline/assets.mjs"); const p = load(b.id), name = lib.use(b.asset, pdir(p.id), p.id);
     if (!p.sources.includes(name)) p.sources.push(name); save(p); return { name }; },

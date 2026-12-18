@@ -1,0 +1,18 @@
+[
+  {
+    "speaker": "host",
+    "text": "쇼핑몰 주문, 또 입력해요?"
+  },
+  {
+    "speaker": "analyst",
+    "text": "코다이에서 전송하면 돼요."
+  },
+  {
+    "speaker": "host",
+    "text": "들어갔는지는 어디서 봐요?"
+  },
+  {
+    "speaker": "analyst",
+    "text": "이카운트 판매전표에서 확인해요."
+  }
+]

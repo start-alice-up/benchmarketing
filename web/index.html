@@ -62,6 +62,14 @@
   <!-- 소재 -->
   <section class="page" id="p-source">
     <div class="ph"><h1>소재</h1><div class="grow"></div><button class="btn fill" id="planBtn" onclick="startMake()"><span translate="no" class="notranslate ms">auto_awesome</span>기획</button></div>
+    <div class="card" style="margin-bottom:16px"><div class="ch"><h2>에이전트</h2><div class="grow"></div><button class="btn" onclick="copyPrompt()"><span translate="no" class="notranslate ms">content_copy</span>복사</button></div>
+      <div class="cb">
+        <div class="agrow" oninput="saveAgent()">
+          <input class="in" id="agTopic" placeholder="주제 · 키워드"><input class="in" id="agAccount" placeholder="https://www.instagram.com/계정/"><input class="in" id="agEgo" placeholder="ego 프로필"><input class="in" id="agCount" placeholder="3" style="max-width:64px" title="레퍼런스 수">
+        </div>
+        <div class="chips" id="agSteps" style="margin-bottom:8px"></div>
+        <textarea class="in mono" id="agPrompt" rows="9" readonly onclick="this.select()"></textarea>
+      </div></div>
     <div class="grid2">
       <div class="card"><div class="ch"><h2>레퍼런스</h2></div>
         <div class="cb">
@@ -150,6 +158,8 @@
     <div id="note"></div>
     <div class="card"><div class="ch"><h2>피드백</h2><div class="grow"></div><div class="chips" id="fbFilter"></div></div>
       <div id="fbList"></div></div>
+    <div class="card"><div class="ch"><h2>자료 권리</h2><div class="grow"></div><div class="chips" id="rtSum"></div></div>
+      <table class="tb" id="rights"></table></div>
     <div class="card"><div class="ch"><h2>수정 대본</h2><small id="finalMeta"></small><div class="grow"></div><button class="btn text" id="applyFinal" onclick="applyFinal()">대본에 적용</button><button class="ib" title="복사" onclick="copyText('finalScript')"><span translate="no" class="notranslate ms">content_copy</span></button></div>
       <div class="cb script" id="finalScript"></div></div>
   </section>

@@ -1,17 +1,21 @@
 {
- "default": "q-analyst",
+ "default": "orca-analyst",
  "list": [
   {
-   "id": "q-analyst",
-   "name": "해설자",
+   "id": "orca-analyst",
+   "name": "해설자 · orca",
    "engine": "qwen",
-   "speed": 1.0
+   "speed": 1,
+   "pack": "orca",
+   "role": "analyst"
   },
   {
-   "id": "q-host",
-   "name": "진행자",
+   "id": "orca-host",
+   "name": "진행자 · orca",
    "engine": "qwen",
-   "speed": 1.0
+   "speed": 1,
+   "pack": "orca",
+   "role": "host"
   },
   {
    "id": "g-kore",
@@ -56,7 +60,7 @@
   {
    "id": "guest",
    "name": "질문자",
-   "speed": 1.0
+   "speed": 1
   },
   {
    "id": "me",
@@ -65,7 +69,7 @@
   }
  ],
  "roles": {
-  "host": "q-host",
-  "analyst": "q-analyst"
+  "host": "orca-host",
+  "analyst": "orca-analyst"
  }
 }

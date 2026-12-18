@@ -231,3 +231,7 @@ ul.plain{margin:0;padding-left:18px;display:grid;gap:4px}
 .strip.cap .shot{width:96px;height:auto;display:flex;flex-direction:column;text-align:left;background:none;overflow:visible}
 .strip.cap .shot img{height:170px;border-radius:4px}.strip.cap .shot span{top:156px;bottom:auto;border-radius:0 0 4px 4px}
 .strip.cap .shot em{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-style:normal;font-size:11px;line-height:1.35;color:var(--tx2);padding:4px 2px 0;white-space:normal}
+
+/* 소재: 에이전트 프롬프트 */
+.agrow{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}.agrow .in{flex:1;min-width:150px}
+.in.mono{font-family:"Roboto Mono",Consolas,monospace;font-size:12px;line-height:1.55;width:100%;resize:vertical;white-space:pre-wrap}
