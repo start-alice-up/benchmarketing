@@ -235,3 +235,10 @@ ul.plain{margin:0;padding-left:18px;display:grid;gap:4px}
 /* 소재: 에이전트 프롬프트 */
 .agrow{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}.agrow .in{flex:1;min-width:150px}
 .in.mono{font-family:"Roboto Mono",Consolas,monospace;font-size:12px;line-height:1.55;width:100%;resize:vertical;white-space:pre-wrap}
+
+/* 소재: 넣은 파일 썸네일 */
+.srcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:10px}
+.srct{margin:0;min-width:0}.srct img,.srct video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:4px;background:#111;display:block}
+.srct.svg img{object-fit:contain;padding:8px;background:#2b2f36}
+.srct figcaption{font-size:10px;line-height:14px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+small.from{color:var(--bl);display:block;margin-top:4px}

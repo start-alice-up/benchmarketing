@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { askJSON } from "./ai.mjs";
 import { refTable } from "./analyze.mjs";
 import { duration, frames, lufs } from "./media.mjs";
-import { must, readJ, writeJ, pad, existsSync } from "./util.mjs";
+import { must, readJ, writeJ, pad, existsSync, ENV } from "./util.mjs";
 import { coverBg, coverScene } from "./thumbs.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -80,13 +80,24 @@ export async function produce(dir, profile, log) {
     catch (e) { log("구글 음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
   }
   // Qwen3-TTS 음성 복제(Orca-Reels 파일럿과 같은 방식): engine 이 qwen 인 목소리. voice/voices/<이름>/ref.wav + ref.txt
-  const qwPy = path.join(root, "tools", "qw", "Scripts", "python.exe"), qd = pick ? path.join(root, "voice", "voices", pick.id) : "";
+  const qwPy = path.join(root, "tools", "qw", "Scripts", "python.exe"), qdOf = v => v ? path.join(root, "voice", "voices", v.ref || v.id) : ""; let qd = qdOf(pick);
   // 2인 대화: 문장에 역할(host 진행자 / analyst 해설자)이 있으면 voices.json 의 roles 가 가리키는 목소리로 읽는다
   const roles = vcAll.roles || {}, dialog = units.some(u => u.role);
-  if (dialog) { pick = (vcAll.list || []).find(x => x.id == roles.analyst) || pick;
+  if (dialog) { pick = (vcAll.list || []).find(x => x.id == roles.analyst) || pick; qd = qdOf(pick);
     for (const u of units) { const d = path.join(root, "voice", "voices", roles[u.role || "analyst"] || ""); if (existsSync(path.join(d, "ref.wav"))) { u.ref = path.join(d, "ref.wav"); u.ref_text = path.join(d, "ref.txt"); } }
     writeFileSync(path.join(out, "lines.json"), JSON.stringify(units)); }
-  if (!made && profile?.tts != "edge" && pick?.engine == "qwen" && existsSync(qwPy) && existsSync(path.join(qd, "ref.wav")) && !units.some(u => u.speaker)) {
+  // Chatterbox Multilingual V3: engine 이 chatterbox 인 목소리. 후보 2개 중 대본 일치·화자 유사도·높낮이로 고르고, 문장 사이 쉼(gaps.json)은 중점 레퍼런스에서 추정한다
+  const cbPy = path.join(root, "tools", "cb", "Scripts", "python.exe");
+  if (!made && profile?.tts != "edge" && pick?.engine == "chatterbox" && existsSync(cbPy) && existsSync(path.join(qd, "ref.wav")) && !units.some(u => u.speaker)) {
+    log(`목소리: ${pick.name}`);
+    const refKey = Object.keys(P.vids || {}).find(k => P.vids[k].role == "ref"), style = refKey ? path.join(dir, "refs", refKey, "reference.mp4") : "";
+    const keep = ENV.STYLE_REFERENCE; ENV.STYLE_REFERENCE = existsSync(style) ? style : "";
+    try { await must(cbPy, [path.join(here, "tts_chatterbox.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 3000000 }); made = true;
+      const ck = readJ(path.join(out, "tts", "check.json"), []), rv = ck.filter(r => r.review).length; if (rv) log(`음성 확인 권장 ${rv}문장`); }
+    catch (e) { log("Chatterbox 음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
+    finally { if (keep === undefined) delete ENV.STYLE_REFERENCE; else ENV.STYLE_REFERENCE = keep; }
+  }
+  if (!made && profile?.tts != "edge" && ["qwen", "chatterbox"].includes(pick?.engine) && existsSync(qwPy) && existsSync(path.join(qd, "ref.wav")) && !units.some(u => u.speaker)) {
     log(`목소리: ${pick.name}`);
     try { await must(qwPy, [path.join(here, "tts_qwen.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 3000000 }); made = true; }
     catch (e) { log("Qwen 음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
@@ -108,6 +119,9 @@ export async function produce(dir, profile, log) {
     catch (e) { log("GPT-SoVITS 실패 → 기본 음성으로 만듭니다: " + String(e.message || e).slice(-200)); await edge(); }
   } else await edge();
   const tim = readJ(path.join(out, "tts", "timings.json"), []);
+  // 문장 앞 쉼: 엔진이 gaps.json 을 냈으면 그 값을 쓴다. 화자가 바뀌는 자리는 앞말이 끊기지 않게 최소 0.2초
+  const G = made ? readJ(path.join(out, "tts", "gaps.json"), null) : null;
+  const gapBefore = u => { if (u >= units.length) return TURN_GAP; const turn = units[u].role != units[u - 1]?.role || units[u].speaker != units[u - 1]?.speaker; return Math.max(G?.[u] ?? TURN_GAP, turn ? 0.2 : 0); };
   let t = 0.25; const scenes = [];
   for (let i = 0; i < lines.length; i++) {
     const start = +(i ? t - GAP / 2 : 0).toFixed(2), t0 = t, words = [], turns = [];
@@ -115,9 +129,9 @@ export async function produce(dir, profile, log) {
       const d = await duration(path.join(out, "tts", `line_${pad(u)}.mp3`));
       let ws = (tim[u] || []).map(w => ({ w: w.w, s: +(t + w.s).toFixed(2), e: +(t + w.e).toFixed(2), ...(U.role == "host" ? { q: 1 } : {}) }));
       if (!ws.length) { const sp = U.text.split(" "); ws = sp.map((w, k) => ({ w, s: +(t + d * k / sp.length).toFixed(2), e: +(t + d * (k + 1) / sp.length).toFixed(2) })); }
-      words.push(...ws); U.at = t; turns.push({ s: +t.toFixed(2), e: +(t + d + TURN_GAP).toFixed(2), speaker: U.speaker, expr: U.expr });
-      t += d + TURN_GAP; }
-    t += GAP - TURN_GAP;
+      words.push(...ws); U.at = t; turns.push({ s: +t.toFixed(2), e: +(t + d + gapBefore(u + 1)).toFixed(2), speaker: U.speaker, expr: U.expr });
+      t += d + gapBefore(u + 1); }
+    t += G ? 0.06 : GAP - TURN_GAP;
     scenes.push({ scene: P.plan[i].scene || "quote", data: P.plan[i].data || { big: lines[i] }, speaker: turns[0]?.speaker || null, expr: turns[0]?.expr || "neutral", turns, react: P.plan[i].react || {}, start, speak: [t0, t - GAP], words,
       marks: [...String(P.plan[i].line || "").matchAll(/<mark>(.*?)<\/mark>/g)].map(m => m[1].replace(/<[^>]+>/g, "")) });
   }

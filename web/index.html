@@ -73,7 +73,7 @@
     <div class="grid2">
       <div class="card"><div class="ch"><h2>레퍼런스</h2></div>
         <div class="cb">
-          <div class="row"><input class="in" id="linkIn" placeholder="https://www.instagram.com/reel/…" onkeydown="if(event.key=='Enter')addLink()"><button class="btn" onclick="addLink()"><span translate="no" class="notranslate ms">add</span>추가</button></div>
+          <div class="row"><input class="in" id="linkIn" placeholder="https://www.instagram.com/reel/… (여러 개)" onkeydown="if(event.key=='Enter')addLink()"><button class="btn" onclick="addLink()"><span translate="no" class="notranslate ms">add</span>추가</button></div>
           <div id="refList"></div>
         </div></div>
       <div class="card"><div class="ch"><h2>소재</h2></div>
@@ -85,7 +85,7 @@
           <div class="drop" id="drop" tabindex="0"><span translate="no" class="notranslate ms">upload</span><span>이미지 · 영상</span></div>
           <button class="btn" style="margin-top:8px" onclick="document.getElementById('dirIn').click()"><span translate="no" class="notranslate ms">folder_open</span>폴더</button>
           <input type="file" id="fileIn" multiple hidden><input type="file" id="dirIn" webkitdirectory multiple hidden>
-          <div class="chips" id="srcs"></div>
+          <div class="srcgrid" id="srcs"></div>
         </div></div>
     </div>
   </section>
@@ -123,6 +123,7 @@
     <div class="ph"><h1>썸네일</h1><div class="grow"></div>
       <select class="in" id="thBg" style="width:220px" onchange="thDirty()"></select>
       <button class="btn" onclick="thAdd()"><span translate="no" class="notranslate ms">add</span>추가</button>
+      <button class="btn" onclick="rewriteCovers()"><span translate="no" class="notranslate ms">auto_awesome</span>분석 반영</button>
       <button class="btn fill" onclick="makeThumbs()"><span translate="no" class="notranslate ms">image</span>제작</button></div>
     <div class="thwrap"><div id="thRef"></div><div id="thMine" class="thmine"></div></div>
   </section>
@@ -158,6 +159,8 @@
     <div id="note"></div>
     <div class="card"><div class="ch"><h2>피드백</h2><div class="grow"></div><div class="chips" id="fbFilter"></div></div>
       <div id="fbList"></div></div>
+    <div class="card"><div class="ch"><h2>숫자 비교</h2></div>
+      <table class="tb" id="statBox"></table></div>
     <div class="card"><div class="ch"><h2>자료 권리</h2><div class="grow"></div><div class="chips" id="rtSum"></div></div>
       <table class="tb" id="rights"></table></div>
     <div class="card"><div class="ch"><h2>수정 대본</h2><small id="finalMeta"></small><div class="grow"></div><button class="btn text" id="applyFinal" onclick="applyFinal()">대본에 적용</button><button class="ib" title="복사" onclick="copyText('finalScript')"><span translate="no" class="notranslate ms">content_copy</span></button></div>

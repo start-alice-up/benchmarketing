@@ -4,7 +4,7 @@
   {
    "id": "orca-analyst",
    "name": "해설자 · orca",
-   "engine": "qwen",
+   "engine": "chatterbox",
    "speed": 1,
    "pack": "orca",
    "role": "analyst"
@@ -12,10 +12,24 @@
   {
    "id": "orca-host",
    "name": "진행자 · orca",
-   "engine": "qwen",
+   "engine": "chatterbox",
    "speed": 1,
    "pack": "orca",
    "role": "host"
+  },
+  {
+   "id": "orca-analyst-qwen",
+   "name": "해설자 · orca (Qwen)",
+   "engine": "qwen",
+   "speed": 1,
+   "ref": "orca-analyst"
+  },
+  {
+   "id": "orca-host-qwen",
+   "name": "진행자 · orca (Qwen)",
+   "engine": "qwen",
+   "speed": 1,
+   "ref": "orca-host"
   },
   {
    "id": "g-kore",

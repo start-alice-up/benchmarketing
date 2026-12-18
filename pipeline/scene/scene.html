@@ -13,46 +13,48 @@ html,body{margin:0;background:#000}
 .sc{position:absolute;left:84px;right:84px;top:260px;height:1010px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:26px}
 .sc.mid{justify-content:center}
 #stage.chars .sc{height:520px;top:290px;gap:18px;justify-content:center}#stage.chars .row b{font-size:60px}#stage.chars .src{display:none}#stage.chars .pill{font-size:60px}
-.band{background:var(--accent);color:var(--on,#111);font-weight:800;font-size:40px;padding:8px 20px;border-radius:6px;letter-spacing:-.5px}
+/* 글자 두께 위계: 제목 800 · 숫자 900 · 띠/목록 600 · 보조 설명 500 · 출처 400 */
+.band{background:var(--accent);color:var(--on,#111);font-weight:600;font-size:38px;padding:8px 20px;border-radius:6px;letter-spacing:-.3px}
 .band.alert{background:var(--alert);color:#fff}
-.big{font-size:116px;font-weight:900;line-height:1.14;letter-spacing:-3px;word-break:keep-all}
+.big{font-size:116px;font-weight:800;line-height:1.14;letter-spacing:-3.5px;word-break:keep-all}
 #stage.chars .big{font-size:100px}
-.big.acc{color:var(--accent)}.sub{font-size:56px;font-weight:700;line-height:1.3;letter-spacing:-1px;word-break:keep-all;opacity:.92}
-.row{align-self:stretch}.row small{display:block;font-size:36px;font-weight:600;opacity:.7;margin-bottom:4px}.row b{font-size:84px;font-weight:900;letter-spacing:-2px}
+.big.acc{color:var(--accent)}.sub{font-size:54px;font-weight:500;line-height:1.34;letter-spacing:-1px;word-break:keep-all;opacity:.88}
+.row{align-self:stretch}.row small{display:block;font-size:36px;font-weight:500;opacity:.72;margin-bottom:4px}.row b{font-size:84px;font-weight:900;letter-spacing:-2px}
 .fill{height:14px;border-radius:2px;background:var(--accent);margin-top:12px}.row.old .fill{background:#ffffff55}.row.old b{opacity:.6}
-.pill{background:var(--alert);color:#fff;font-size:72px;font-weight:900;padding:4px 24px;border-radius:8px}
-.li{align-self:stretch;display:flex;gap:26px;align-items:baseline;padding:22px 0;border-top:2px solid #ffffff2e;font-size:62px;font-weight:800;letter-spacing:-1.5px;word-break:keep-all}
-.li i{flex:none;font-style:normal;color:var(--accent);font-size:40px;font-weight:800;width:56px}
+.pill{background:var(--alert);color:#fff;font-size:72px;font-weight:800;padding:4px 24px;border-radius:8px}
+.li{align-self:stretch;display:flex;gap:26px;align-items:baseline;padding:22px 0;border-top:2px solid #ffffff2e;font-size:60px;font-weight:600;letter-spacing:-1.5px;word-break:keep-all}
+.li i{flex:none;font-style:normal;color:var(--accent);font-size:40px;font-weight:700;width:56px}
 .ins{align-self:stretch;flex:1;min-height:0;max-height:640px;border-radius:18px;overflow:hidden;position:relative;background:#fff;box-shadow:0 18px 50px #0009}
 .ins img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
 .logo{height:150px;max-width:70%;object-fit:contain;display:block}
 /* 마무리: 로고와 한 줄, 가운데 */
-.sc.end{justify-content:center;align-items:center;text-align:center;gap:40px}.sc.end .logo{height:170px;margin-bottom:30px}.sc.end .big{font-size:92px;color:var(--ink)}.sc.end .sub{font-size:48px;opacity:.75;font-weight:600}
-.sc.end .url{font-size:44px;font-weight:800;border:3px solid var(--ink);border-radius:999px;padding:12px 40px;margin-top:20px}
+.sc.end{justify-content:center;align-items:center;text-align:center;gap:40px}.sc.end .logo{height:170px;margin-bottom:30px}.sc.end .big{font-size:92px;color:var(--ink)}.sc.end .sub{font-size:46px;opacity:.78;font-weight:400}
+.sc.end .url{font-size:42px;font-weight:600;border:2px solid var(--ink);border-radius:999px;padding:12px 40px;margin-top:20px}
 #chars{position:absolute;left:70px;right:70px;top:840px;height:345px;display:none}
 #stage.chars #chars{display:block}
 .ch{position:absolute;bottom:0;width:300px;text-align:center;transform-origin:50% 100%}
 .ch.a{left:40px}.ch.b{right:40px}.ch.c{left:320px}.ch .art{width:290px;height:319px;margin:0 auto;filter:drop-shadow(0 8px 14px #0009)}.ch .art img,.ch .art svg{width:100%;height:100%;object-fit:contain;display:block}
 #stage.three .ch{width:270px}#stage.three .ch .art{width:262px;height:288px}#stage.three .ch.a{left:0}#stage.three .ch.b{right:0}#stage.three .ch.c{left:335px}
-.ch span{display:inline-block;margin-top:4px;background:#fff;color:#111;font-size:26px;font-weight:800;border-radius:999px;padding:2px 16px}
+.ch span{display:inline-block;margin-top:4px;background:#fff;color:#111;font-size:26px;font-weight:600;border-radius:999px;padding:2px 16px}
 /* 자막: 흰 글자에 검은 바탕 한 줄 */
-#cap{position:absolute;left:84px;right:84px;top:1320px;text-align:left;font-size:68px;font-weight:900;line-height:1.42;letter-spacing:-2px;word-break:keep-all}
+#cap{position:absolute;left:84px;right:84px;top:1320px;text-align:left;font-size:66px;font-weight:700;line-height:1.44;letter-spacing:-1.8px;word-break:keep-all}
 #cap span{background:#000;padding:4px 16px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-#cap span.hl{background:var(--alert);color:#fff}
+#cap span.hl{background:var(--alert);color:#fff;font-weight:800}
 /* 진행자(묻는 말)는 색 바탕으로 구분 */
-#cap span.q{background:var(--accent);color:var(--on,#111)}
+#cap span.q{background:var(--accent);color:var(--on,#111);font-weight:600}
 #stage.endcap #cap{text-align:center}
 /* 표지: 프로필 격자에서 가운데만 잘려 보이므로 글자를 가운데 높이에 크게 둔다 */
 #stage.cover #dim.on{background:linear-gradient(#0007,#000a 45%,#000c)}
 #stage.cover .sc{top:520px;height:880px;justify-content:center;gap:22px}
+#stage.cover .clogo{width:190px;height:190px;object-fit:contain;border-radius:44px;background:#fff;padding:22px;box-shadow:0 12px 40px #0008;margin-bottom:10px}
 #stage.cover .band{font-size:50px;padding:10px 26px}
 #stage.cover .big{font-size:158px;letter-spacing:-5px;line-height:1.08}
 #stage.cover .sub{font-size:158px;font-weight:900;letter-spacing:-5px;line-height:1.08;color:var(--accent);opacity:1}
 /* 날짜 카드 */
 .date{display:flex;gap:40px;align-items:center;align-self:stretch}
 .date .cal{flex:none;width:300px;background:var(--accent);color:var(--on,#111);border-radius:22px;text-align:center;padding:22px 0 26px}
-.date .cal small{display:block;font-size:44px;font-weight:800}.date .cal b{display:block;font-size:190px;font-weight:900;line-height:1;letter-spacing:-6px}
-.date ul{list-style:none;margin:0;padding:0;font-size:54px;font-weight:800;letter-spacing:-1.5px;line-height:1.5;word-break:keep-all}
+.date .cal small{display:block;font-size:44px;font-weight:600}.date .cal b{display:block;font-size:190px;font-weight:900;line-height:1;letter-spacing:-6px}
+.date ul{list-style:none;margin:0;padding:0;font-size:54px;font-weight:500;letter-spacing:-1.5px;line-height:1.5;word-break:keep-all}
 #stage.chars #cap{top:1215px}
 </style></head>
 <body><div id="stage"><div id="bg"><img id="bgi" alt=""></div><div id="dim"></div>
@@ -70,12 +72,14 @@ const $ = id => document.getElementById(id);
 function build(s) {
   const d = s.data || {}, it = d.items || [], m = s.media;
   if (m && m.place == "full") return "";                                  // 미디어가 화면 전체 — 자막만
-  const band = d.label ? `<div class="band${s.scene == "number" ? " alert" : ""}" data-a="0">${esc(d.label)}</div>` : "";
+  const logo = d.logo ? `<img class="clogo" src="${esc(d.logo)}" alt="">` : "";
+  const band0 = d.label ? `<div class="band${s.scene == "number" ? " alert" : ""}" data-a="0">${esc(d.label)}</div>` : "";
+  const band = logo + band0;
   const ins = m && m.place == "card" ? `<div class="ins" data-a="0.1"><img class="mi" alt=""></div>` : m && m.place == "logo" ? `<img class="logo mi" data-a="0" alt="">` : "";
   if (s.scene == "cta") return ins + `<div class="big" data-a="0.2">${esc(d.big || "")}</div>` + (d.sub ? `<div class="sub" data-a="0.45">${esc(d.sub)}</div>` : "") + (d.label ? `<div class="url" data-a="0.7">${esc(d.label)}</div>` : "");
   if (s.scene == "compare" && it.length >= 2 && !ins) { const mx = Math.max(...it.map(x => num(x[1]))) || 1;
     return band + it.slice(0, 2).map((x, k) => `<div class="row${k == 0 ? " old" : ""}" data-a="${0.25 + k * 0.5}"><small>${esc(x[0])}</small><b>${esc(x[1])}</b><div class="fill" data-w="${num(x[1]) / mx}" data-a="${0.4 + k * 0.5}"></div></div>`).join("")
-      + (d.big ? `<div class="pill" data-a="1.3">${esc(d.big)}</div>` : "") + (d.sub ? `<div class="sub src" style="font-size:34px;opacity:.6;font-weight:500" data-a="1.3">${esc(d.sub)}</div>` : ""); }
+      + (d.big ? `<div class="pill" data-a="1.3">${esc(d.big)}</div>` : "") + (d.sub ? `<div class="sub src" style="font-size:32px;opacity:.6;font-weight:400" data-a="1.3">${esc(d.sub)}</div>` : ""); }
   if (s.scene == "date" && !ins) return band + `<div class="date" data-a="0.2"><div class="cal"><small>${esc(d.sub || "")}</small><b>${esc(d.big || "")}</b></div><ul>${it.slice(0, 3).map(x => `<li>${esc(x[1] ?? x[0])}</li>`).join("")}</ul></div>`;
   if (s.scene == "list" && it.length && !ins) return band + it.slice(0, 4).map((x, k) => `<div class="li" data-a="${0.3 + k * 0.6}"><i>${esc(String(x[0]).padStart(2, "0"))}</i>${esc(x[1])}</div>`).join("");
   const big = `<div class="big${s.scene == "number" || s.scene == "cta" ? " acc" : ""}" data-a="0.15"${ins ? ' style="font-size:80px"' : ""}>${esc(d.big || "")}</div>`;

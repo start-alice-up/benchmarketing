@@ -45,7 +45,7 @@ const api = {
   "GET /api/profiles": () => ({ profiles: profiles() }),
   "GET /api/voices": () => { const c = readJ(path.join(ROOT, "voices.json"), { list: [] }), d = id => path.join(ROOT, "voice", "voices", id);
     const txt = id => { try { return readFileSync(path.join(d(id), "ref.txt"), "utf8").trim(); } catch { return ""; } };
-    return { default: c.default, voices: (c.list || []).filter(v => v.engine == "google" || existsSync(path.join(d(v.id), "ref.wav"))).map(v => ({ ...v, ref: v.engine == "google" ? null : `/voice/voices/${v.id}/ref.wav`, text: txt(v.id), sample: existsSync(path.join(ROOT, "voice", "samples", `voice_${v.id}.mp3`)) ? `/voice/samples/voice_${v.id}.mp3` : null })) }; },
+    return { default: c.default, voices: (c.list || []).filter(v => v.engine == "google" || existsSync(path.join(d(v.ref || v.id), "ref.wav"))).map(v => ({ ...v, ref: v.engine == "google" ? null : `/voice/voices/${v.ref || v.id}/ref.wav`, text: txt(v.ref || v.id), sample: existsSync(path.join(ROOT, "voice", "samples", `voice_${v.id}.mp3`)) ? `/voice/samples/voice_${v.id}.mp3` : null })) }; },
   "POST /api/new": () => { const id = "p" + Date.now().toString(36); mkdirSync(pdir(id), { recursive: true });
     const p = { id, name: "새 작업 " + today(), created: today(), ts: Date.now(), state: "new", profile: profiles()[0]?.id || "", links: [], materials: [], info: "", sources: [], vids: {} };
     save(p); return { project: { ...p, sub: subOf(p) } }; },
@@ -57,7 +57,7 @@ const api = {
     if (Array.isArray(b.finalLines)) { p.final = { ...(p.final || {}), lines: b.finalLines.map(String) };
       if (b.applyFinal) { if (b.finalLines.length != (p.plan || []).length) throw new Error(`문장 수가 달라요 (수정 대본 ${b.finalLines.length} · 기획 ${(p.plan || []).length})`);
         b.finalLines.forEach((l, i) => { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; }); } }
-    if (Array.isArray(b.covers)) { p.covers = b.covers.map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "" }));
+    if (Array.isArray(b.covers)) { p.covers = b.covers.map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "", ...(c.from ? { from: String(c.from) } : {}), ...(c.logo ? { logo: String(c.logo) } : {}) }));
       p.cover = p.covers[Number.isInteger(b.cover) ? b.cover : 0] || p.cover; p.coverFiles = []; }
     if (typeof b.coverBg == "string") p.coverBg = b.coverBg;
     if (b.format == "dialog" || b.format == "solo") p.format = b.format;
@@ -83,7 +83,7 @@ const api = {
     const { refan } = await import("./pipeline/refan.mjs");
     startJob(p.id, "refan", log => refan(pdir(p.id), log)); return { ok: true }; },
   "POST /api/thumbs": async b => { const p = load(b.id);
-    if (Array.isArray(b.covers)) { p.covers = b.covers.filter(c => c && (c.l1 || c.l2)).map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "" })); }
+    if (Array.isArray(b.covers)) { p.covers = b.covers.filter(c => c && (c.l1 || c.l2)).map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "", ...(c.from ? { from: String(c.from) } : {}), ...(c.logo ? { logo: String(c.logo) } : {}) })); }
     if (typeof b.bg == "string") p.coverBg = b.bg;
     if (Number.isInteger(b.cover) && p.covers?.[b.cover]) p.cover = p.covers[b.cover]; else if (p.covers?.length && !p.covers.some(c => c.l1 == p.cover?.l1 && c.l2 == p.cover?.l2)) p.cover = p.covers[0];
     save(p);
@@ -97,6 +97,9 @@ const api = {
     let mod; try { mod = await import("./pipeline/produce.mjs"); } catch (e) { p.state = "planned"; save(p); throw new Error("영상 제작 기능을 불러오지 못했어요: " + e.message); }
     startJob(p.id, "render", async log => { const pr = profiles().find(x => x.id == p.profile); await mod.produce(pdir(p.id), pr, log);
       const q = load(p.id); if (q.covers?.length) { const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); } }); return { ok: true }; },
+  "POST /api/covers": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
+    startJob(p.id, "covers", async log => { const pr = profiles().find(x => x.id == p.profile); const m = await import("./pipeline/analyze.mjs"); await m.covers(pdir(p.id), pr, log);
+      const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); }); return { ok: true }; },
   "GET /api/rights": async q => { const lib = await import("./pipeline/assets.mjs"); return { assets: lib.find("", "").filter(a => (a.used || []).includes(q.id)).map(a => ({ id: a.id, file: a.file, kind: a.kind, source: a.source, license: a.license, ok: lib.licensed(a) })) }; },
   "GET /api/assets": async q => { const lib = await import("./pipeline/assets.mjs"); return { assets: lib.find(q.q || "", q.kind || "").slice(0, 60).map(a => ({ ...a, ok: lib.licensed(a) })) }; },
   "POST /api/asset-use": async b => { const lib = await import("./pipeline/assets.mjs"); const p = load(b.id), name = lib.use(b.asset, pdir(p.id), p.id);

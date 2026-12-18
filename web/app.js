@@ -112,18 +112,20 @@ function drawHome() {
 // ── 작업 화면 그리기 ──
 function render() {
   drawTop(); drawHome();
-  ["refList", "srcs", "result", "fbList", "formula", "pairs", "finalScript", "resScript", "f10", "plan", "unv", "kitBox", "cast", "timeline", "score", "note", "fbFilter", "hook"].forEach(id => $(id).innerHTML = "");
+  ["refList", "srcs", "statBox", "result", "fbList", "formula", "pairs", "finalScript", "resScript", "f10", "plan", "unv", "kitBox", "cast", "timeline", "score", "note", "fbFilter", "hook"].forEach(id => $(id).innerHTML = "");
   $("finalMeta").textContent = ""; $("dlBtn").hidden = true; $("tlCard").hidden = true; $("rsCard").hidden = true;
   if (!P) return route();
   drawAnalysis(); drawThumb(); drawVoice(); drawAgent();
   const V = P.vids || {}, refs = refKeys(), out = outKey(), lock = P.state != "new";
 
   // 소재
-  $("refList").innerHTML = refs.length ? refs.map(k => `<div class="ref"><img src="${V[k].frames}/01.jpg" alt=""><div class="t"><b>${refs.length > 1 ? k.toUpperCase() + " · " : ""}${esc(V[k].who || V[k].title)}</b><small>${esc(V[k].meta)}</small><small><a href="${esc(V[k].link)}" target="_blank" rel="noopener">${esc(V[k].link)}</a></small></div></div>`).join("")
-    : (P.links || []).map((l, i) => `<div class="ref"><div class="t"><b>${P.links.length > 1 ? "ABCDEFGH"[i] + " · " : ""}${esc(l)}</b></div><button class="ib s" title="빼기" onclick="removeLink(${i})">${ms("close")}</button></div>`).join("");
+  $("refList").innerHTML = refs.length ? refs.map(k => `<div class="ref"><img src="${V[k].frames}/01.jpg" alt=""><div class="t"><b>${refs.length > 1 ? `<span class="chip ${k == refs[0] ? "b" : ""}">${k == refs[0] ? "중점" : "관련"}</span> ` : ""}${esc(V[k].who || V[k].title)}</b><small>${esc(V[k].meta)}</small>${P.ra?.[k] ? `<small>${esc([P.ra[k].verdict?.label, (P.ra[k].format?.types || []).join(" + ")].filter(Boolean).join(" · "))}</small>` : ""}<small><a href="${esc(V[k].link)}" target="_blank" rel="noopener">${esc(V[k].link)}</a></small></div></div>`).join("")
+    : (P.links || []).map((l, i) => `<div class="ref"><div class="t"><b><span class="chip ${i ? "" : "b"}">${i ? "관련" : "중점"}</span> ${esc(l)}</b></div>${i ? `<button class="ib s" title="중점으로" onclick="mainLink(${i})">${ms("star")}</button>` : ""}<button class="ib s" title="빼기" onclick="removeLink(${i})">${ms("close")}</button></div>`).join("");
   $("profile").innerHTML = PROFILES.map(p => `<option value="${esc(p.id)}"${p.id == P.profile ? " selected" : ""}>${esc(p.name)}</option>`).join("");
   $("info").value = P.info || ""; $("materials").value = (P.materials || []).join("\n");
-  $("srcs").innerHTML = (P.sources || []).map(n => `<span class="chip">${ms(/\.(png|jpe?g|webp|gif)$/i.test(n) ? "image" : "movie", "sm")}${esc(n)}</span>`).join("");
+  $("srcs").innerHTML = (P.sources || []).map(n => { const u = `/work/${esc(P.id)}/src/${encodeURIComponent(n)}`, vid = /\.(mp4|mov|m4v|webm)$/i.test(n);
+    return `<figure class="srct${/\.svg$/i.test(n) ? " svg" : ""}" title="${esc(n)}">${vid ? `<video src="${u}#t=0.5" muted preload="metadata"></video>` : `<img loading="lazy" src="${u}" alt="">`}<figcaption>${esc(n)}</figcaption></figure>`; }).join("");
+  $("statBox").innerHTML = P.stats?.rows?.length ? `<tr><th></th>${P.stats.cols.map(c => `<th class="num">${esc(c)}</th>`).join("")}</tr>` + P.stats.rows.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(c => Array.isArray(c) ? `<td class="num"><span class="chip ${c[1] == "good" ? "g" : c[1] == "warn" ? "y" : "r"}">${esc(c[0])}</span></td>` : `<td class="num">${esc(c)}</td>`).join("")}</tr>`).join("") : '<tr><td class="empty">없음</td></tr>';
   $("linkIn").disabled = lock; $("planBtn").disabled = !!(P.plan || []).length;
 
   // 기획
@@ -166,7 +168,7 @@ function render() {
   const cur = (P.covers || []).findIndex(c => c.l1 == P.cover?.l1 && c.l2 == P.cover?.l2);
   $("kitBox").innerHTML = P.caption || P.cover ? `<div class="card kit" style="grid-column:1/-1"><div class="ch"><h2>표지</h2></div><div class="cb covers">
       ${P.coverFile ? `<img src="${P.coverFile}" alt="">` : ""}
-      ${(P.covers || (P.cover ? [P.cover] : [])).map((c, i) => `<button class="cov${i == Math.max(cur, 0) ? " on" : ""}" onclick="pickCover(${i})"><span class="chips">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}</span><i>${esc(c.band || "")}</i><b>${esc(c.l1 || "")}</b><b class="l2">${esc(c.l2 || "")}</b><small>${esc(c.why || "")}</small></button>`).join("")}</div></div>`
+      ${(P.covers || (P.cover ? [P.cover] : [])).map((c, i) => `<button class="cov${i == Math.max(cur, 0) ? " on" : ""}" onclick="pickCover(${i})"><span class="chips">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}</span><i>${esc(c.band || "")}</i><b>${esc(c.l1 || "")}</b><b class="l2">${esc(c.l2 || "")}</b><small>${esc(c.why || "")}</small>${c.from ? `<small class="from">${esc(c.from)}</small>` : ""}</button>`).join("")}</div></div>`
     + field("제목", "title", 1) + field("고정댓글", "pinned", 3)
     + `<div class="card kit" style="grid-column:1/-1"><div class="ch"><h2>설명</h2><div class="grow"></div><button class="ib" title="복사" onclick="navigator.clipboard.writeText($('k-caption').value+'\n\n'+(P.hashtags||[]).join(' ')).then(()=>toast('복사됨'))">${ms("content_copy")}</button></div><div class="cb"><textarea class="in" id="k-caption" rows="9" onchange="saveKit('caption',this.value)">${esc(P.caption || "")}</textarea><div class="chips" style="margin-top:12px">${(P.hashtags || []).map(h => `<span class="chip">${esc(h)}</span>`).join("")}</div></div></div>` : '<div class="empty">없음</div>';
 
@@ -279,10 +281,13 @@ async function delRun(id) { closeMenus(); const r = RUNS.find(x => x.id == id); 
   try { await api("/api/delete", { id }); } catch (e) { return toast(e.message); } await refresh(); if (CUR == id) { await pick(null); go("home"); } toast("삭제됨"); }
 
 // ── 소재 입력 ──
-async function addLink() { const v = $("linkIn").value.trim(); if (!v || !P) return;
+async function addLink() { const raw = $("linkIn").value.trim(); if (!raw || !P) return;
   if (P.state != "new") return toast("분석이 끝난 작업");
-  if (!/^https?:\/\//.test(v) && !/^[a-zA-Z]:[\\/]/.test(v)) return toast("링크 또는 파일 경로");
-  P.links = [...(P.links || []), v]; $("linkIn").value = ""; await api("/api/update", { id: P.id, links: P.links }); await refresh(); render(); }
+  // 여러 개를 한 번에: 공백·줄바꿈·쉼표로 나눠 넣는다. 첫 번째가 중점 레퍼런스
+  const vs = (/^[a-zA-Z]:[\\/]/.test(raw) ? [raw] : raw.split(/[\s,]+/)).filter(v => /^https?:\/\//.test(v) || /^[a-zA-Z]:[\\/]/.test(v));
+  if (!vs.length) return toast("링크 또는 파일 경로");
+  P.links = [...new Set([...(P.links || []), ...vs])]; $("linkIn").value = ""; await api("/api/update", { id: P.id, links: P.links }); await refresh(); render(); }
+async function mainLink(i) { if (P.state != "new") return toast("분석이 끝난 작업"); P.links.unshift(...P.links.splice(i, 1)); await api("/api/update", { id: P.id, links: P.links }); render(); }
 async function removeLink(i) { P.links.splice(i, 1); await api("/api/update", { id: P.id, links: P.links }); await refresh(); render(); }
 let infoT; function saveInfo() { if (!P) return; clearTimeout(infoT);
   infoT = setTimeout(() => { P.info = $("info").value; P.profile = $("profile").value; P.materials = $("materials").value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -429,6 +434,7 @@ function thDirty() { document.querySelectorAll("#thMine .pv").forEach(p => p.sty
 function thAdd() { P.covers = [...thRead(), { band: "", l1: "", l2: "", type: "직접" }]; drawThumb(); thSave(); }
 function thDel(i) { const c = thRead(); c.splice(i, 1); P.covers = c; if (TH_CUR >= c.length) TH_CUR = 0; drawThumb(); thSave(); }
 function thPick(i) { TH_CUR = i; document.querySelectorAll("#thMine .th").forEach((el, k) => { el.classList.toggle("on", k == i); el.querySelector(".sel").hidden = k != i; }); thSave(); }
+async function rewriteCovers() { if (!P) return; try { await api("/api/covers", { id: P.id }); } catch (e) { return toast(e.message, 4000); } showJob({ logs: ["표지 문구 다시 쓰는 중…"] }); poll(P.id); }
 async function makeThumbs() { if (!P) return; const covers = thRead(); if (!covers.some(c => c.l1 || c.l2)) return toast("문구 없음"); clearTimeout(TH_T);
   try { await api("/api/thumbs", { id: P.id, covers, bg: $("thBg").value, cover: TH_CUR }); } catch (e) { return toast(e.message, 4000); }
   showJob({ logs: ["썸네일 시작"] }); poll(P.id); }
@@ -444,7 +450,7 @@ function drawThumb() {
   $("thMine").innerHTML = list.map((c, i) => `<div class="card th${i == TH_CUR ? " on" : ""}"><button class="thimg" onclick="thPick(${i})"><div class="pv" style="background-image:${bg ? `url('${bg}')` : "none"}"><i${c.band ? "" : " hidden"}>${esc(c.band || "")}</i><b>${esc(c.l1 || "")}</b><b class="l2">${esc(c.l2 || "")}</b></div></button>
       <div class="cb"><div class="chips" style="flex-wrap:nowrap">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}<span class="chip g sel"${i == TH_CUR ? "" : " hidden"}>선택</span><div class="grow"></div>${P.coverFiles?.[i] ? `<a class="ib s" title="이미지" href="${P.coverFiles[i]}" download="thumbnail_${i + 1}.jpg">${ms("download")}</a>` : ""}<button class="ib s" title="삭제" onclick="thDel(${i})">${ms("close")}</button></div>
       <input class="in" data-f="band" value="${esc(c.band || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l1" value="${esc(c.l1 || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l2" value="${esc(c.l2 || "")}" oninput="thEdit(${i})">
-      ${c.why ? `<small>${esc(c.why)}</small>` : ""}</div></div>`).join("") || '<div class="empty">없음</div>';
+      ${c.why ? `<small>${esc(c.why)}</small>` : ""}${c.from ? `<small class="from">${esc(c.from)}</small>` : ""}</div></div>`).join("") || '<div class="empty">없음</div>';
 }
 
 

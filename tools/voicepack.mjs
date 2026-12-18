@@ -23,7 +23,7 @@ function register(pack) {
     const wav = path.join(dir, "ref", path.basename(v.file)); if (!existsSync(wav)) { console.log("참조 음성 없음:", v.file); continue; }
     const id = `${pack}-${role}`.replace(/[^a-z0-9가-힣-]/gi, ""), d = path.join(VOICES, id);
     mkdirSync(d, { recursive: true }); copyFileSync(wav, path.join(d, "ref.wav")); writeFileSync(path.join(d, "ref.txt"), String(v.text || "").trim());
-    const row = { id, name: `${v.label || role} · ${pack}`, engine: "qwen", speed: 1, pack, role };
+    const row = { id, name: `${v.label || role} · ${pack}`, engine: "chatterbox", speed: 1, pack, role };
     reg.list = [row, ...reg.list.filter(x => x.id != id)]; made.push(row);
   }
   // 묶음에 진행자·해설자가 있으면 2인 대화의 기본 목소리로 쓴다

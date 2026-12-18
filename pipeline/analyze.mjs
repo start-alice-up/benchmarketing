@@ -37,7 +37,10 @@ ${(P.sources || []).join("\n") || "(없음)"}
 ${refTable(P)}
 ${raNote(P)}
 ## 규칙
-- 공식은 정확히 10개. 각 공식은 [이름, 수식, 근거]. 수식은 "훅 = [대상] + [숫자] (0–2초)"처럼 빈칸을 대괄호로 둔 틀. 근거는 레퍼런스에서 실제로 본 것을 쓰고 끝에 장면 번호를 (${refs.length > 1 ? "A#1·2" : "#1·2"}) 형식으로 붙입니다.
+${refs.length > 1 ? `- 레퍼런스 A가 중점 레퍼런스입니다. 구성(문장 순서·단계 수), 길이와 리듬, 장면 종류, 화면 디자인(글자 위치·크기·강조 방식·색 쓰임), 훅과 마무리 방식은 A를 거의 그대로 따르고 단어와 사실만 우리 것으로 바꿉니다. plan의 각 줄 ref는 가능한 한 A의 대응 문장을 가리킵니다.
+- 나머지(${refs.slice(1).map(k => k.toUpperCase()).join("·")})는 관련 레퍼런스입니다. A에 없는 좋은 요소(더 센 훅 문구, 댓글 유도, 표지 문구 방식)를 보탤 때만 쓰고, 구성을 섞어서 A의 흐름을 깨지 않습니다.
+` : `- 레퍼런스의 구성(문장 순서·단계 수), 길이와 리듬, 장면 종류, 화면 디자인, 훅과 마무리 방식을 거의 그대로 따르고 단어와 사실만 우리 것으로 바꿉니다.
+`}- 공식은 정확히 10개. 각 공식은 [이름, 수식, 근거]. 수식은 "훅 = [대상] + [숫자] (0–2초)"처럼 빈칸을 대괄호로 둔 틀. 근거는 레퍼런스에서 실제로 본 것을 쓰고 끝에 장면 번호를 (${refs.length > 1 ? "A#1·2" : "#1·2"}) 형식으로 붙입니다.
 - 마지막 공식 하나는 리듬(길이 × 컷 길이 × 말 속도 × 자막 방식)입니다.
 - keyScene: 이 레퍼런스에서 시청자를 붙잡는 "핵심 장면" 종류를 한 낱말로(예: 음식 컷, 숫자 카드, 화면 시연). 그리고 레퍼런스 컷마다 장면 종류를 붙입니다.
 - 기획안은 레퍼런스의 전개 순서(단계의 역할)를 따릅니다. 문장은 우리 말투로 새로 씁니다 — 레퍼런스가 대화체여도 캐릭터가 없으면 묻고 답하는 말("자, ○○!", "에이 아니에요", "아니 저…")을 흉내 내지 않고 한 사람이 말하는 해설로 씁니다. 핵심 단어는 <mark>…</mark>로 감쌉니다.
@@ -59,7 +62,13 @@ ${P.format == "dialog" ? `- 형식은 2인 대화입니다(화면에 캐릭터�
 - 대화 형식이면 문장마다 speaker(cast의 키)와 expr(말하는 캐릭터의 표정: neutral|angry|worried|happy|surprised|smug), react(듣는 캐릭터들의 표정)를 붙입니다. 해설 형식이면 speaker는 null.
 - media: 위 파일 목록에 어울리는 것이 있을 때만 {"file":"파일 이름","place":"bg(배경 사진)|card(화면 캡처를 카드로)|logo(로고·아이콘을 박스 없이)|full(화면 전체)","motion":"zoomin|zoomout|panleft|panright|panup|none"}, 없으면 null. 목록에 없는 파일은 쓰지 않습니다.
 - 후킹 진단(hook): 레퍼런스의 표지(첫 화면)·표지 문구·첫 문장·캡션 첫 줄이 스크롤을 멈추게 하는지 평가합니다. {"ref":"레퍼런스 표지·첫 2초가 실제로 한 것","weak":"후킹에서 약한 점","fix":"우리가 다르게 할 점"}.
-- 표지 문구 후보(covers) 3개: 서로 다른 유형(숫자 충격 / 손실 회피 / 반전 질문 / 기한 압박 / 비밀 공개 중에서)으로 씁니다. band는 8자 이내 띠, l1·l2는 각각 12자 이내 큰 글자 두 줄. 사실 메모에 있는 숫자·이름만 씁니다. 과장·낚시(내용에 없는 약속)는 금지. 각 후보에 type과 why(왜 멈추게 되는지)를 붙이고, 가장 강한 것을 첫 번째에 둡니다.
+- 표지 문구 후보(covers) 4개: 표지는 후킹의 전부입니다. 정밀 분석의 표지 공식·첫 화면 제목·훅 카피 유형·표지에서 뺄 것(약점)을 **빠짐없이** 반영합니다.
+  · 첫 번째 후보는 중점 레퍼런스 A의 첫 화면 제목 구조(예: [주제 이름] + [놀람·질문] + [숫자 약속])를 그대로 옮기고 단어만 우리 것으로 바꿉니다.
+  · 나머지 3개는 관련 레퍼런스의 표지 공식이나 A의 훅 카피 유형(욕망 자극·궁금증·마인드리딩·결론 숨김 등)을 하나씩 적용해 서로 다르게 씁니다.
+  · 모든 후보가 지킬 것: ① 주제 이름(무슨 이야기인지)이 보일 것 ② 숫자나 구체적 결과가 큰 글자에 있을 것 ③ 결론을 다 말하지 않고 '그래서 어떻게?'를 남길 것 ④ 피드의 작은 썸네일에서도 읽히게 줄당 10자 안팎 ⑤ 레퍼런스 분석이 짚은 표지 약점을 반복하지 않을 것.
+  · band는 8자 이내 띠(주제 이름), l1·l2는 각각 12자 이내 큰 글자 두 줄(l2가 색 강조 줄). 넣은 파일 중 주제 로고·앱 아이콘이 있으면 logo에 그 파일명을 적습니다(없으면 뺌).
+  · 사실 메모에 있는 숫자·이름만 씁니다. 과장·낚시(내용에 없는 약속)는 금지.
+  · 각 후보에 type(쓴 훅 유형), from(어느 레퍼런스의 어떤 분석 항목을 옮겼는지 한 줄), why(왜 멈추게 되는지)를 붙이고, 가장 강한 것을 첫 번째에 둡니다.
 - 첫 문장(plan[0])은 표지 문구와 같은 약속을 2초 안에 말로 다시 겁니다.
 - 팔로우 이유(follow): 레퍼런스 계정은 조회 수에 비해 팔로워 전환이 좋습니다 — "이 계정을 팔로우하면 계속 도움이 된다"는 판단을 주기 때문입니다. 이 릴스 하나로 끝나지 않는, 계정이 꾸준히 주는 것을 한 줄 약속으로 씁니다(예: "매주 월요일 공시 한 장 요약"). 마지막 cta 문장과 캡션, 고정댓글에 이 약속을 넣습니다.
 - 게시 글: title(릴스 제목, 30자 이내, 표지 문구와 다른 표현), caption(설명: 첫 줄에 핵심 숫자나 질문 → 본문 3~5줄 요약 → 팔로우 이유 → 프로필 규칙의 안내 문구), hashtags(5~8개), pinned(고정댓글: 댓글을 쓰게 만드는 질문 하나 + 팔로우 이유). 레퍼런스 캡션의 구조를 참고하되 문장은 새로 씁니다.
@@ -77,7 +86,7 @@ ${P.format == "dialog" ? `- 형식은 2인 대화입니다(화면에 캐릭터�
           "speaker":null,"media":null,
           "scene":"hook|number|compare|list|quote|cta","data":{"label":"띠 문구","big":"큰 글자","sub":"보조 문구","items":[["이름","값"]]}}, …],
  "unverified":["확인이 필요한 것", …],
- "covers":[{"band":"띠","l1":"큰 글자 첫 줄","l2":"강조 둘째 줄","type":"숫자 충격","why":"…"}, … 3개],
+ "covers":[{"band":"띠","l1":"큰 글자 첫 줄","l2":"강조 둘째 줄","logo":"넣은 파일명(없으면 뺌)","type":"궁금증 유발","from":"A 첫 화면 제목 구조","why":"…"}, … 4개],
  "title":"릴스 제목","caption":"설명 글","hashtags":["#…"],"pinned":"고정댓글"}`;
 }
 
@@ -119,8 +128,19 @@ export async function ingest(dir, log) {
 
 // 정밀 분석 결과가 있으면 기획에 넘긴다
 function raNote(P) {
-  const out = Object.entries(P.ra || {}).map(([k, r]) => `### 레퍼런스 ${k.toUpperCase()} 정밀 분석\n성과 판정: ${r.verdict?.label || "-"} — ${r.verdict?.text || ""}\n첫 3초: ${(r.hook?.beats || []).map(b => `${b.t}s ${b.what}`).join(" → ")}\n쓰인 공식: ${(r.formulas || []).map(f => `${f.n}번(${f.how})`).join(" / ")}\n형식: ${(r.format?.types || []).join("+")}번 · ${r.format?.goal || ""}\n디자인에서 가져올 것: ${(r.design?.take || []).join(" / ")}\n디자인에서 뺄 것: ${(r.design?.drop || []).join(" / ")}\n표지 공식: ${r.thumb?.formula || ""} · 가져올 것: ${(r.thumb?.take || []).join(" / ")}`);
+  const out = Object.entries(P.ra || {}).map(([k, r]) => `### 레퍼런스 ${k.toUpperCase()} 정밀 분석\n성과 판정: ${r.verdict?.label || "-"} — ${r.verdict?.text || ""}\n첫 3초: ${(r.hook?.beats || []).map(b => `${b.t}s ${b.what}`).join(" → ")}\n쓰인 공식: ${(r.formulas || []).map(f => `${f.n}번(${f.how})`).join(" / ")}\n형식: ${(r.format?.types || []).join("+")}번 · ${r.format?.goal || ""}\n디자인에서 가져올 것: ${(r.design?.take || []).join(" / ")}\n디자인에서 뺄 것: ${(r.design?.drop || []).join(" / ")}\n첫 화면 제목: ${r.hook?.sub || ""} · 첫 문장: ${r.hook?.line || ""}\n훅 카피 유형: ${(r.hook?.copy || []).map(c => `${c.type}(${c.how})`).join(" / ")}\n표지에 적힌 글: ${r.thumb?.text || ""} · 배치: ${r.thumb?.layout || ""}\n표지 공식: ${r.thumb?.formula || ""} · 가져올 것: ${(r.thumb?.take || []).join(" / ")} · 뺄 것(약점): ${(r.thumb?.drop || []).join(" / ")}`);
   return out.length ? `\n## 정밀 분석 (분석 탭에서 한 것 — 이 결과를 우선합니다)\n${out.join("\n\n")}\n` : "";
+}
+
+// 표지만 다시 쓴다: 정밀 분석 전체 + 지금 대본을 보고 후킹에만 집중
+export async function covers(dir, profile, log) {
+  const pf = path.join(dir, "project.json"), P = readJ(pf);
+  if (!P.plan?.length) throw new Error("먼저 기획을 만들어 주세요.");
+  const rule = prompt(P, profile).split("\n"), i0 = rule.findIndex(l => l.startsWith("- 표지 문구 후보(covers)")), i1 = rule.findIndex((l, k) => k > i0 && l.startsWith("- "));
+  log("표지 문구 다시 쓰는 중…");
+  const j = await askJSON({ dir, name: "covers", log, check: x => !Array.isArray(x.covers) || x.covers.length < 4 || x.covers.some(c => !c.l1 || !c.from) ? "covers는 {band,l1,l2,logo?,type,from,why} 4개여야 함" : null,
+    prompt: `인스타그램 릴스의 표지(피드와 첫 화면에 보이는 한 장) 문구만 씁니다. 스크롤을 멈추게 하는 것이 유일한 목표입니다.\n${raNote(P)}\n## 후킹 진단\n${JSON.stringify(P.hook || {})}\n\n## 우리 영상 대본\n${P.plan.map((p, i) => `${i + 1}. ${String(p.line).replace(/<[^>]+>/g, "")}`).join("\n")}\n\n## 사실 메모\n${P.info || ""}\n\n## 넣은 파일\n${(P.sources || []).join(", ")}\n\n## 규칙\n${rule.slice(i0, i1).join("\n")}\n\nJSON만 답합니다: {"covers":[{"band":"","l1":"","l2":"","logo":"","type":"","from":"","why":""}, … 4개]}` });
+  const Q = readJ(pf); Q.covers = j.covers; Q.cover = j.covers[0]; Q.coverFiles = []; writeJ(pf, Q);
 }
 
 export async function analyze(dir, profile, log) {

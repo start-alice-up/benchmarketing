@@ -15,7 +15,8 @@ export function coverBg(P, dir) {
   const f = path.join(dir, "src", path.basename(name));
   return existsSync(f) ? { type: "image", url: pathToFileURL(f).href, place: "bg", motion: "none" } : null;
 }
-export const coverScene = (c, media) => ({ scene: "hook", start: 0, end: 1, data: { label: c.band, big: c.l1, sub: c.l2 }, words: [], media });
+export const coverScene = (c, media, logo) => ({ scene: "hook", start: 0, end: 1, data: { label: c.band, big: c.l1, sub: c.l2, logo }, words: [], media });
+const logoUrl = (c, dir) => { const f = c.logo && path.join(dir, "src", path.basename(c.logo)); return f && existsSync(f) ? pathToFileURL(f).href : null; };
 
 export async function thumbs(dir, profile, log = () => {}) {
   const pf = path.join(dir, "project.json"), P = readJ(pf), out = path.join(dir, "out"); mkdirSync(out, { recursive: true });
@@ -30,7 +31,7 @@ export async function thumbs(dir, profile, log = () => {}) {
     await page.evaluate(() => document.fonts.ready);
     P.coverFiles = [];
     for (let i = 0; i < list.length; i++) {
-      await page.evaluate(d => window.setup(d), { theme: profile?.theme, cover: true, dur: 1, scenes: [coverScene(list[i], media)], chars: {} });
+      await page.evaluate(d => window.setup(d), { theme: profile?.theme, cover: true, dur: 1, scenes: [coverScene(list[i], media, logoUrl(list[i], dir))], chars: {} });
       await page.evaluate(() => window.seek(0.5));
       const name = `cover_${i}_${ts}.jpg`;
       await page.screenshot({ path: path.join(out, name), clip: { x: 0, y: 0, width: 1080, height: 1920 }, type: "jpeg", quality: 92 });
