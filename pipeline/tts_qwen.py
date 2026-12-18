@@ -126,54 +126,114 @@ def prompt_of(u):
     return PROMPTS[r]
 
 
-def synth(text, seed, vp=None):
+def synth(text, seed, vp=None, raw=False):
     sp = speakable(text)
     torch.manual_seed(seed)
-    waves, sr = model.generate_voice_clone(text=sp, language="Korean", voice_clone_prompt=vp or prompt, temperature=.60,
+    waves, sr = model.generate_voice_clone(text=sp, language="Korean", voice_clone_prompt=vp or prompt, temperature=.70,
                                            max_new_tokens=int(40 + len(sp) * 3.2))
     wav = np.asarray(waves[0], dtype=np.float32)
     if abs(speed - 1) > 0.02:
         wav = librosa.effects.time_stretch(wav, rate=speed)
-    return trim(wav, sr), sr
+    return (wav if raw else trim(wav, sr)), sr
 
 
 CACHE = os.path.join(HERE, "..", "voice", "cache")
 os.makedirs(CACHE, exist_ok=True)
 units = json.load(open(lines_f, encoding="utf-8"))
-tim, report = [], []
+N = len(units)
+txt = lambda u: u if isinstance(u, str) else u["text"]
+ref_of = lambda u: (None if isinstance(u, str) else u.get("ref")) or ref
+bare = lambda x: re.sub(r"[^0-9A-Za-z가-힣]", "", x)
+
+
+def words_of(wav, sr):
+    """통짜 음성의 단어별 시각"""
+    y = librosa.resample(wav, orig_sr=sr, target_sr=16000) if sr != 16000 else wav
+    segs, _ = asr.transcribe(y.astype(np.float32), language="ko", word_timestamps=True)
+    return [(w.word.strip(), w.start, w.end) for sg in segs for w in (sg.words or []) if w.word.strip()]
+
+
+def cut_points(wav, sr, texts):
+    """한 번에 읽힌 음성을 문장 경계에서 자를 시각들. 글자 수 비율로 경계 단어를 찾고, 그 근처에서 쉼이 가장 긴 곳을 고른다."""
+    W = words_of(wav, sr)
+    if len(W) < len(texts):
+        return None
+    cum = np.cumsum([max(1, len(bare(w[0]))) for w in W]); cum = cum / cum[-1]
+    tl = np.cumsum([len(bare(speakable(t))) for t in texts]); tl = tl / tl[-1]
+    cuts, lo = [], 0
+    for b in tl[:-1]:
+        j = int(np.argmin(np.abs(cum - b)))
+        cand = [k for k in range(max(lo, j - 2), min(len(W) - 2, j + 2) + 1)]
+        if not cand:
+            return None
+        k = max(cand, key=lambda k: (W[k + 1][1] - W[k][2]) - 0.08 * abs(k - j))
+        cuts.append((W[k][2] + W[k + 1][1]) / 2); lo = k + 1
+    return cuts
+
+
+def one_pass(idx, seed):
+    """같은 화자의 문장을 한 번에 읽혀 문장별로 자른다 → 문장마다 목소리가 달라지지 않는다"""
+    texts = [txt(units[i]) for i in idx]
+    wav, sr = synth(" ".join(texts), seed, prompt_of(units[idx[0]]), raw=True)
+    cuts = cut_points(wav, sr, texts) if len(texts) > 1 else []
+    if cuts is None:
+        return None
+    edges = [0.0] + cuts + [len(wav) / sr]
+    res = []
+    for n, t in enumerate(texts):
+        seg = trim(wav[int(edges[n] * sr):int(edges[n + 1] * sr)], sr)
+        if len(seg) < sr * 0.25:
+            return None
+        ws, heard = timings(seg, sr, t)
+        res.append((score(t, heard), seg, sr, ws, heard))
+    return res
+
+
+tim, report, done = [None] * N, [None] * N, {}
+groups = {}
 for i, u in enumerate(units):
-    text = u if isinstance(u, str) else u["text"]
+    groups.setdefault(ref_of(u), []).append(i)
+for rf, idx in groups.items():
     t = time.time()
-    # 같은 문장·같은 목소리·같은 속도로 만든 적이 있으면 그 음성을 그대로 쓴다(다시 제작해도 목소리가 달라지지 않고, 고친 문장만 새로 만든다)
-    rf = (None if isinstance(u, str) else u.get("ref")) or ref
-    key = hashlib.sha1(f"{os.path.basename(os.path.dirname(rf))}|{speed}|{text}".encode("utf-8")).hexdigest()[:20]
-    cm, cj = os.path.join(CACHE, key + ".mp3"), os.path.join(CACHE, key + ".json")
-    if os.path.exists(cm) and os.path.exists(cj):
-        c = json.load(open(cj, encoding="utf-8"))
-        shutil.copyfile(cm, os.path.join(out, f"line_{i:02d}.mp3"))
-        tim.append(c["ws"]); report.append({**c["rep"], "i": i, "cached": True})
-        print(i + 1, "/", len(units), "보관된 음성 사용", flush=True)
+    gkey = hashlib.sha1(("1pass|" + os.path.basename(os.path.dirname(rf)) + f"|{speed}|" + "\n".join(txt(units[i]) for i in idx)).encode("utf-8")).hexdigest()[:20]
+    files = [(os.path.join(CACHE, f"{gkey}_{n}.mp3"), os.path.join(CACHE, f"{gkey}_{n}.json")) for n in range(len(idx))]
+    if all(os.path.exists(a) and os.path.exists(b) for a, b in files):
+        for n, i in enumerate(idx):
+            c = json.load(open(files[n][1], encoding="utf-8"))
+            shutil.copyfile(files[n][0], os.path.join(out, f"line_{i:02d}.mp3")); tim[i] = c["ws"]; report[i] = {**c["rep"], "i": i, "cached": True}
+        print(os.path.basename(os.path.dirname(rf)), len(idx), "문장 · 보관된 음성 사용", flush=True)
         continue
     best = None
-    # 후보를 여러 개 만들어 ① 발음이 맞고 ② 참조 목소리와 가장 같은 사람으로 들리는 것을 고른다.
-    # (문장마다 따로 만들면 음색이 흔들려 다른 사람처럼 들리는 문장이 섞인다)
     for k in range(3):
-        wav, sr = synth(text, 27 + 1000 * k, prompt_of(u))
-        ws, heard = timings(wav, sr, text)
-        sc = score(text, heard)
-        sm, sim, off = same(wav, sr, u)
-        rank = (sc >= 0.9, sm if sc >= 0.9 else sc)
-        if not best or rank > best[0]:
-            best = (rank, sc, wav, sr, ws, heard, sim, off)
-        if sc >= 0.9 and sim >= 0.982 and off <= 0.08:
+        r = one_pass(idx, 27 + 1000 * k)
+        if r is None:
+            print("자르기 실패, 다시 읽힘", flush=True); continue
+        low = min(x[0] for x in r)
+        if not best or low > best[0]:
+            best = (low, r, k)
+        if low >= 0.88:
             break
-    _, sc, wav, sr, ws, heard, sim, off = best
-    sf.write(os.path.join(out, f"line_{i:02d}.mp3"), wav, sr, format="MP3")
-    tim.append(ws)
-    shutil.copyfile(os.path.join(out, f"line_{i:02d}.mp3"), cm)
-    json.dump({"ws": ws, "rep": {"text": text, "heard": heard.strip(), "score": round(sc, 2), "tries": k + 1, "same": round(sim, 3), "pitch_off": round(off, 3)}}, open(cj, "w", encoding="utf-8"), ensure_ascii=False)
-    report.append({"i": i, "text": text, "heard": heard.strip(), "score": round(sc, 2), "tries": k + 1, "same": round(sim, 3), "pitch_off": round(off, 3)})
-    print(i + 1, "/", len(units), round(len(wav) / sr, 1), "초 ·", round(time.time() - t, 1), "초 걸림 · 일치", round(sc, 2), "· 같은 목소리", round(sim, 3), "· 높이 차", round(off, 2), "· 시도", k + 1, flush=True)
+    if best:
+        low, r, k = best
+        for n, i in enumerate(idx):
+            sc, seg, sr, ws, heard = r[n]
+            # 통짜에서 발음이 틀린 문장만 따로 다시 읽힌다(같은 화자의 참조로)
+            if sc < 0.8:
+                for k2 in range(3):
+                    w2, sr2 = synth(txt(units[i]), 500 + i + 1000 * k2, prompt_of(units[i]))
+                    ws2, h2 = timings(w2, sr2, txt(units[i])); s2 = score(txt(units[i]), h2)
+                    if s2 > sc:
+                        sc, seg, sr, ws, heard = s2, w2, sr2, ws2, h2
+                    if sc >= 0.9:
+                        break
+            sf.write(os.path.join(out, f"line_{i:02d}.mp3"), seg, sr, format="MP3")
+            rep = {"text": txt(units[i]), "heard": heard.strip(), "score": round(sc, 2), "tries": k + 1, "pitch": round(pitch(seg, sr))}
+            shutil.copyfile(os.path.join(out, f"line_{i:02d}.mp3"), files[n][0])
+            json.dump({"ws": ws, "rep": rep}, open(files[n][1], "w", encoding="utf-8"), ensure_ascii=False)
+            tim[i] = ws; report[i] = {**rep, "i": i}
+    else:
+        raise SystemExit("음성을 문장별로 자르지 못했습니다")
+    print(os.path.basename(os.path.dirname(rf)), len(idx), "문장 ·", round(time.time() - t), "초 걸림 · 최저 일치", round(min(report[i]["score"] for i in idx), 2), "· 높이", [report[i]["pitch"] for i in idx], flush=True)
 json.dump(tim, open(os.path.join(out, "timings.json"), "w", encoding="utf-8"), ensure_ascii=False)
 json.dump(report, open(os.path.join(out, "check.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("QWEN_DONE", flush=True)

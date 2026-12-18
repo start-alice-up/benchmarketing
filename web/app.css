@@ -225,3 +225,9 @@ ul.plain{margin:0;padding-left:18px;display:grid;gap:4px}
 .th .cb{min-width:0;overflow:hidden}.th .in{min-width:0;width:100%}.th .chips .chip{flex:none}
 [contenteditable=true]{outline:0;border-radius:4px;cursor:text}[contenteditable=true]:hover{background:#f1f3f4}[contenteditable=true]:focus{background:#fff;box-shadow:0 0 0 2px var(--bl)}
 .script p[contenteditable]{padding:10px 8px;margin:0 -8px}
+
+/* 근거 장면 아래 그 장면의 대사 */
+.strip.cap{align-items:flex-start}
+.strip.cap .shot{width:96px;height:auto;display:flex;flex-direction:column;text-align:left;background:none;overflow:visible}
+.strip.cap .shot img{height:170px;border-radius:4px}.strip.cap .shot span{top:156px;bottom:auto;border-radius:0 0 4px 4px}
+.strip.cap .shot em{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-style:normal;font-size:11px;line-height:1.35;color:var(--tx2);padding:4px 2px 0;white-space:normal}

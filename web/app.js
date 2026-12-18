@@ -44,11 +44,11 @@ const landing = p => p.state == "done" ? "result" : (p.plan || []).length || p.s
 const refKeys = () => Object.keys(P.vids || {}).filter(k => P.vids[k].role == "ref");
 const outKey = () => Object.keys(P.vids || {}).find(k => P.vids[k].role == "out");
 function seek(v, t) { if (ROUTE != "result") go("result"); setTimeout(() => { const el = $("v-" + v); if (!el) return; el.currentTime = t + 0.05; el.play().catch(() => {}); }, 60); }
-function strip(v, a) {
+function strip(v, a, cap) {
   const V = P.vids[v]; if (!V || !a || !a.length) return "";
   const multi = refKeys().length > 1 && V.role == "ref";
-  return `<div class="strip">${a.filter(i => V.cuts[i - 1] !== undefined).slice(0, 8).map(i => `<button class="shot" title="${(+V.cuts[i - 1]).toFixed(1)}s" onclick="seek('${v}',${V.cuts[i - 1]})">
-    <img loading="lazy" src="${V.frames}/${pad(i)}.jpg" alt=""><span>${multi ? v.toUpperCase() : ""}#${i}</span></button>`).join("")}</div>`;
+  return `<div class="strip${cap ? " cap" : ""}">${a.filter(i => V.cuts[i - 1] !== undefined).slice(0, 8).map(i => `<button class="shot" title="${(+V.cuts[i - 1]).toFixed(1)}s" onclick="seek('${v}',${V.cuts[i - 1]})">
+    <img loading="lazy" src="${V.frames}/${pad(i)}.jpg" alt=""><span>${multi ? v.toUpperCase() : ""}#${i}</span>${cap && P.ref_an?.[v]?.cut_text?.[i - 1] ? `<em>${esc(P.ref_an[v].cut_text[i - 1])}</em>` : ""}</button>`).join("")}</div>`;
 }
 // "A#5~8", "#9·10" 같은 장면 번호 찾기
 function cutRefs(text) {
@@ -105,7 +105,7 @@ function drawHome() {
       <td class="num">${r.refs ?? ""}</td><td class="num">${r.dur ? (+r.dur).toFixed(1) + "초" : ""}</td>
       <td>${r.score ? `<span class="chips"><span class="chip g">${r.score[0]}</span><span class="chip y">${r.score[1]}</span><span class="chip r">${r.score[2]}</span></span>` : ""}</td>
       <td class="num">${esc(r.created || "")}</td>
-      <td><div class="acts"><button class="ib s" title="이름 바꾸기" onclick="event.stopPropagation();renameRun('${r.id}')">${ms("edit")}</button><button class="ib s" title="삭제" onclick="event.stopPropagation();delRun('${r.id}')">${ms("delete")}</button></div></td></tr>`).join("")
+      <td><div class="acts"><button class="ib s" title="이름 바꾸기" onclick="event.stopPropagation();renameRun('${r.id}')">${ms("edit")}</button><button class="ib s" title="복제" onclick="event.stopPropagation();dupRun('${r.id}')">${ms("content_copy")}</button><button class="ib s" title="삭제" onclick="event.stopPropagation();delRun('${r.id}')">${ms("delete")}</button></div></td></tr>`).join("")
     : '<tr><td class="empty">없음</td></tr>';
 }
 
@@ -127,7 +127,7 @@ function render() {
   $("linkIn").disabled = lock; $("planBtn").disabled = !!(P.plan || []).length;
 
   // 기획
-  $("f10").innerHTML = (P.f10 || []).length ? `<tr><th></th><th>공식</th><th>수식</th><th>근거</th></tr>` + P.f10.map(([n, eq, why], i) => `<tr><td class="idx top">${pad(i + 1)}</td><td class="top" style="white-space:nowrap"><b>${esc(n)}</b></td><td class="top"><code>${esc(eq)}</code></td><td class="top">${esc(why)}${cutRefs(why).map(([v, a]) => strip(v, a)).join("")}</td></tr>`).join("") : '<tr><td class="empty">없음</td></tr>';
+  $("f10").innerHTML = (P.f10 || []).length ? `<tr><th></th><th>공식</th><th>수식</th><th>근거</th></tr>` + P.f10.map(([n, eq, why], i) => `<tr><td class="idx top">${pad(i + 1)}</td><td class="top" style="white-space:nowrap"><b>${esc(n)}</b></td><td class="top"><code>${esc(eq)}</code></td><td class="top">${esc(why)}${cutRefs(why).map(([v, a]) => strip(v, a, 1)).join("")}</td></tr>`).join("") : '<tr><td class="empty">없음</td></tr>';
   $("unv").innerHTML = (P.unverified || []).length ? `<div class="banner">${ms("warning")}<div><b>확인 필요</b><ul>${P.unverified.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>` : "";
   const cast = castNow(), ck = Object.keys(cast);
   $("cast").innerHTML = ck.map(k => `<span class="castc">${charArt(cast[k])}${esc(cast[k].name || k)}</span>`).join("") || '<span class="chip">없음</span>';
@@ -290,6 +290,8 @@ let infoT; function saveInfo() { if (!P) return; clearTimeout(infoT);
 async function addFiles(list) { if (!P || !list.length) return; let k = 0;
   for (const f of list) { k++; showJob({ logs: [`업로드 ${k}/${list.length} · ${f.name}`] }); try { await upload(f); } catch (e) { toast(e.message, 3500); } }
   await load(P.id); }
+async function dupRun(id) { closeMenus(); try { const j = await api("/api/duplicate", { id }); await refresh(); await openRun(j.id); toast("복제됨"); } catch (e) { toast(e.message, 4000); } }
+$("dirIn").addEventListener("change", e => { addFiles([...e.target.files].filter(f => /^(image|video)\//.test(f.type) || /\.(mov|mp4|m4v|jpe?g|png|webp|svg|gif)$/i.test(f.name))); e.target.value = ""; });
 const drop = $("drop");
 drop.addEventListener("click", () => $("fileIn").click());
 drop.addEventListener("keydown", e => { if (e.key == "Enter" || e.key == " ") { e.preventDefault(); $("fileIn").click(); } });
@@ -318,7 +320,7 @@ async function startMake() { if (!P) return;
 async function makeVideo() { if (!P || !(P.plan || []).length) return toast("기획 없음");
   try { await api("/api/render", { id: P.id, lines: planLines() }); } catch (e) { return toast(e.message, 5000); }
   P.state = "rendering"; drawTop(); showJob({ logs: ["제작 시작"] }); poll(P.id); }
-async function getCapcut() { closeMenus(); if (!P) return; try { const j = await api("/api/capcut", { id: P.id }); toast(j.message || "완료", 5000); } catch (e) { toast(e.message, 4000); } }
+async function getCapcut() { closeMenus(); if (!P) return; try { const j = await api("/api/capcut", { id: P.id }); toast(j.capcut.placed ? `캡컷 · ${j.capcut.name}` : `저장됨 · out/capcut/${j.capcut.name}`, 6000); } catch (e) { toast(e.message, 4000); } }
 
 // ── 관리: 프로필 ──
 function drawAdmin() {

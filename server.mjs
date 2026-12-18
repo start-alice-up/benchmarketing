@@ -1,7 +1,8 @@
 // 릴스 제작기 서버: 화면(web/) + 작업 폴더(work/) + /api
 // 실행: node server.mjs  →  http://localhost:4710
 import http from "node:http";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
+import { cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { capcut } from "./pipeline/capcut.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJ, writeJ } from "./pipeline/util.mjs";
@@ -96,7 +97,12 @@ const api = {
   "GET /api/assets": async q => { const lib = await import("./pipeline/assets.mjs"); return { assets: lib.find(q.q || "", q.kind || "").slice(0, 60).map(a => ({ ...a, ok: lib.licensed(a) })) }; },
   "POST /api/asset-use": async b => { const lib = await import("./pipeline/assets.mjs"); const p = load(b.id), name = lib.use(b.asset, pdir(p.id), p.id);
     if (!p.sources.includes(name)) p.sources.push(name); save(p); return { name }; },
-  "POST /api/capcut": () => { throw new Error("캡컷 내보내기는 아직 준비 중이에요"); },
+  "POST /api/capcut": b => ({ capcut: capcut(pdir(b.id), load(b.id)) }),
+  "POST /api/duplicate": b => { const p = load(b.id), id = "p" + Date.now().toString(36);
+    cpSync(pdir(b.id), pdir(id), { recursive: true, filter: s => !/[\\/]out[\\/](capcut|frames)([\\/]|$)/.test(s) });
+    const f = path.join(pdir(id), "project.json"), q = JSON.parse(readFileSync(f, "utf8").split(`/work/${b.id}/`).join(`/work/${id}/`));
+    q.id = id; q.name = (p.name + " 복사본").slice(0, 60); q.created = new Date().toISOString().slice(0, 10); writeFileSync(f, JSON.stringify(q, null, 1));
+    rmSync(path.join(pdir(id), "job.json"), { force: true }); return { id }; },
 };
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
