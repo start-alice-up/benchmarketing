@@ -56,12 +56,13 @@ const api = {
     if (Array.isArray(b.covers)) { p.covers = b.covers.map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "" }));
       p.cover = p.covers[Number.isInteger(b.cover) ? b.cover : 0] || p.cover; p.coverFiles = []; }
     if (typeof b.coverBg == "string") p.coverBg = b.coverBg;
+    if (b.format == "dialog" || b.format == "solo") p.format = b.format;
     if (typeof b.voice == "string") p.voice = b.voice || undefined; if (b.speed !== undefined) p.speed = b.speed ? Math.min(1.4, Math.max(0.8, +b.speed)) : undefined;
     for (const k of ["title", "caption", "pinned"]) if (typeof b[k] == "string") p[k] = b[k];
     // 고친 대본 저장
     if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan?.[i] && l) { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; } });
     // 문장별 화자·미디어 선택
-    if (Array.isArray(b.staging)) b.staging.forEach((s, i) => { if (p.plan?.[i]) { p.plan[i].speaker = s.speaker || null; p.plan[i].expr = s.expr || "neutral"; p.plan[i].turns = Array.isArray(s.turns) ? s.turns.map(t => ({ speaker: t.speaker || null, expr: t.expr || "neutral" })) : undefined; p.plan[i].media = s.media?.file ? s.media : null; } });
+    if (Array.isArray(b.staging)) b.staging.forEach((s, i) => { if (p.plan?.[i]) { p.plan[i].speaker = s.speaker || null; p.plan[i].expr = s.expr || "neutral"; p.plan[i].turns = Array.isArray(s.turns) ? s.turns.map(t => ({ speaker: t.speaker || null, expr: t.expr || "neutral", ...(t.voice ? { voice: t.voice } : {}) })) : undefined; p.plan[i].media = s.media?.file ? s.media : null; } });
     save(p); return { ok: true }; },
   "POST /api/rename": b => { const p = load(b.id); p.name = String(b.name).slice(0, 60); save(p); return { ok: true }; },
   "POST /api/delete": b => { mkdirSync(TRASH, { recursive: true }); renameSync(pdir(b.id), path.join(TRASH, b.id + "_" + Date.now())); return { ok: true }; },

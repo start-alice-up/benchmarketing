@@ -39,6 +39,8 @@ html,body{margin:0;background:#000}
 #cap{position:absolute;left:84px;right:84px;top:1320px;text-align:left;font-size:68px;font-weight:900;line-height:1.42;letter-spacing:-2px;word-break:keep-all}
 #cap span{background:#000;padding:4px 16px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #cap span.hl{background:var(--alert);color:#fff}
+/* 진행자(묻는 말)는 색 바탕으로 구분 */
+#cap span.q{background:var(--accent);color:var(--on,#111)}
 #stage.endcap #cap{text-align:center}
 /* 표지: 프로필 격자에서 가운데만 잘려 보이므로 글자를 가운데 높이에 크게 둔다 */
 #stage.cover #dim.on{background:linear-gradient(#0007,#000a 45%,#000c)}
@@ -126,7 +128,7 @@ window.seek = async t => { if (!D) return;
     if (!S.groups) { S.groups = []; let g = null; W.forEach((w, i) => { if (!g || g.length >= 4 || w.s - W[i - 1].e > 0.18) S.groups.push(g = []); g.push(w); }); }
     const g = S.groups.find(x => t < x.at(-1).e + 0.12) || S.groups.at(-1);
     const txt = g.map(w => w.w).join(" "), bare = x => x.replace(/[\s.,!?'"·~]/g, ""), hl = (S.marks || []).some(m => bare(m).length > 1 && (bare(txt).includes(bare(m)) || bare(m).includes(bare(txt))));
-    cap.innerHTML = t < g[0].s - 0.25 ? "" : `<span${hl ? ' class="hl"' : ""}>${esc(txt)}</span>`; }
+    cap.innerHTML = t < g[0].s - 0.25 ? "" : `<span${g[0].q ? ' class="q"' : hl ? ' class="hl"' : ""}>${esc(txt)}</span>`; }
   $("stage").classList.toggle("endcap", S.scene == "cta");
   await Promise.all(jobs);
 };

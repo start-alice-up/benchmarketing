@@ -138,7 +138,7 @@ function render() {
       <p class="pline" contenteditable="true" data-i="${i}" onblur="saveLine(this)" oninput="later(this,saveLine)">${rich(ol)}</p>
       <div class="stage" onchange="saveStaging()">
         ${sens.map((sen, k) => { const tn = pl.turns?.[k] || {};
-          return `<div class="turn">${sens.length > 1 ? `<small title="${esc(sen)}">${esc(sen)}</small>` : ""}<select class="sel" data-k="speaker" title="캐릭터">${opt([["", "해설"], ...ck.map(c => [c, cast[c].name || c])], tn.speaker ?? pl.speaker)}</select><select class="sel" data-k="expr" title="표정">${opt(EXPRS, tn.expr || pl.expr || "neutral")}</select>
+          return `<div class="turn">${sens.length > 1 ? `<small title="${esc(sen)}">${esc(sen)}</small>` : ""}<select class="sel" data-k="voice" title="목소리">${opt([["", "기본"], ["analyst", "해설자"], ["host", "진행자"]], tn.voice || "")}</select><select class="sel" data-k="speaker" title="캐릭터"${ck.length ? "" : " hidden"}>${opt([["", "해설"], ...ck.map(c => [c, cast[c].name || c])], tn.speaker ?? pl.speaker)}</select><select class="sel" data-k="expr" title="표정"${ck.length ? "" : " hidden"}>${opt(EXPRS, tn.expr || pl.expr || "neutral")}</select>
           ${k == sens.length - 1 ? `<select class="sel" data-k="file" title="사진·영상">${opt([["", "미디어 없음"], ...(P.sources || []).map(n => [n, n])], m.file)}</select><select class="sel" data-k="place" title="자리">${opt(PLACES, m.place || "bg")}</select><select class="sel" data-k="motion" title="움직임">${opt(MOTIONS, m.motion || "zoomin")}</select>` : ""}</div>`; }).join("")}
       </div></td></tr>`; }).join("") : '<tr><td class="empty">없음</td></tr>';
   $("formula").innerHTML = P.formula ? `<div class="banner" style="background:var(--blb);border-color:#d2e3fc">${ms("functions")}<code style="background:none">${esc(P.formula)}</code></div>` : "";
@@ -190,7 +190,7 @@ function drawFb() { const V = P.vids, fb = P.fb || [], cnt = k => fb.filter(x =>
 // ── 문장별 연출 ──
 async function saveStaging() {
   const staging = [...document.querySelectorAll("#plan .stage")].map(el => { const g = k => el.querySelector(`[data-k=${k}]`)?.value || "";
-    const turns = [...el.querySelectorAll(".turn")].map(t => ({ speaker: t.querySelector("[data-k=speaker]").value || null, expr: t.querySelector("[data-k=expr]").value }));
+    const turns = [...el.querySelectorAll(".turn")].map(t => ({ speaker: t.querySelector("[data-k=speaker]").value || null, expr: t.querySelector("[data-k=expr]").value, ...(t.querySelector("[data-k=voice]").value ? { voice: t.querySelector("[data-k=voice]").value } : {}) }));
     return { speaker: turns[0]?.speaker || "", expr: turns[0]?.expr || "neutral", turns, media: g("file") ? { file: g("file"), place: g("place"), motion: g("motion") } : null }; });
   staging.forEach((s, i) => P.plan[i] && Object.assign(P.plan[i], s));
   try { await api("/api/update", { id: P.id, staging }); } catch (e) { toast(e.message); }
@@ -438,6 +438,7 @@ let VOICES = null, VC_AUDIO = null;
 const vcNow = () => VOICES?.voices.find(v => v.id == (P?.voice || VOICES.default)) || VOICES?.voices[0];
 async function drawVoice() { if (!VOICES) { try { VOICES = await api("/api/voices"); } catch (e) { VOICES = { voices: [] }; } }
   const v = vcNow(); $("vcSel").innerHTML = opt(VOICES.voices.map(x => [x.id, x.name + (x.id == VOICES.default ? " · 기본" : "")]), v?.id || "");
+  $("vcFormat").innerHTML = opt([["solo", "한 사람"], ["dialog", "2인 대화"]], P?.format || "solo");
   $("vcSpeed").hidden = v?.engine == "google"; $("vcSpeed").innerHTML = opt([0.9, 1, 1.05, 1.1, 1.15, 1.2, 1.3].map(x => [String(x), x + "배"]), String(P?.speed || v?.speed || 1.1));
   }
 async function saveVoice() { const id = $("vcSel").value, ch = id != (P.voice || VOICES.default); P.voice = id == VOICES.default ? "" : id;
@@ -445,3 +446,4 @@ async function saveVoice() { const id = $("vcSel").value, ch = id != (P.voice ||
   try { await api("/api/update", { id: P.id, voice: P.voice, speed: P.speed ?? null }); toast("저장됨"); } catch (e) { toast(e.message); } drawVoice(); }
 function playVoice() { const v = vcNow(); if (!v) return; if (!v.sample && !v.ref) return toast("견본 없음"); if (VC_AUDIO) { VC_AUDIO.pause(); const same = VC_AUDIO._id == v.id; VC_AUDIO = null; if (same) return; }
   VC_AUDIO = new Audio(v.sample || v.ref); VC_AUDIO._id = v.id; VC_AUDIO.onended = () => VC_AUDIO = null; VC_AUDIO.play(); }
+async function saveFormat() { P.format = $("vcFormat").value; try { await api("/api/update", { id: P.id, format: P.format }); toast("저장됨 · 다음 기획부터"); } catch (e) { toast(e.message); } }

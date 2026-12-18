@@ -26,6 +26,8 @@
 ## 음성
 
 - 기본 엔진은 구글 Gemini 음성(`pipeline/tts_google.py`, 키는 환경 변수 `GEMINI_API_KEY`). 대본 전체를 한 번에 읽혀 문장마다 자른다. 무료 한도는 모델마다 하루 요청 수로 걸리고(가장 좋은 `gemini-3.8-flash-tts`는 하루 10번), 차면 다음 모델로 자동으로 넘어간다. 시험 삼아 여러 번 부르지 않는다.
+- 기본 목소리는 Qwen3-TTS 음성 복제(`pipeline/tts_qwen.py`, 환경 `tools/qw`): 해설자(`q-analyst`)·진행자(`q-host`). 문장마다 후보를 최대 3개 만들어 발음이 맞고 참조 목소리와 높이·음색이 가장 가까운 것을 고른다. 만든 음성은 `voice/cache/`에 보관해, 다시 제작하면 고친 문장만 새로 만든다(목소리를 새로 뽑고 싶으면 그 폴더를 비운다).
+- 2인 대화: 작업의 `format`이 `dialog`면 기획이 진행자 질문 + 해설자 답으로 나온다. 문장별 화자는 `plan[].turns[].voice`(`host`/`analyst`), 어느 목소리인지는 `voices.json`의 `roles`. 진행자 자막은 색 바탕으로 구분된다. 한두 음절짜리 문장("네.", "안 돼요.")은 목소리가 흔들리니 쉼표로 다음 문장에 붙인다.
 - 말투 지시는 `voices.json`의 `style`(영어 지시문). 지시문 뒤에 `#### TRANSCRIPT`로 대본을 나눠야 지시문을 소리 내어 읽지 않는다.
 - 구글이 실패하면 GPT-SoVITS(`tools/gs` + `tools/gsv`, `pipeline/tts_gs.py`). 참조 음성의 목소리·억양을 따라 읽는다. 실패하면 edge-tts로 만든다.
 - 목소리는 `voices.json`에 등록한다. 기본값은 `host`(설명자). 음성 파일은 `voice/voices/<이름>/ref.wav`(3~10초) + `ref.txt`(그 대본)이고 저장소에는 올리지 않는다.

@@ -65,15 +65,15 @@ export async function produce(dir, profile, log) {
   // 읽을 단위 = 문장. 문장마다 화자·표정이 다를 수 있다(묻는 말과 답하는 말을 다른 목소리로)
   const units = [], baseRate = profile?.rate || "+25%";
   P.plan.forEach((p, i) => sentences(p.line).forEach((text, k) => { const tn = p.turns?.[k] || {}, sp = speakerOf({ speaker: tn.speaker ?? p.speaker }), expr = tn.expr || p.expr || "neutral";
-    units.push({ line: i, text, speaker: sp, expr, voice: cast[sp]?.voice || profile?.voice, ...delivery(cast[sp], sp ? expr : "neutral", baseRate) }); }));
+    units.push({ line: i, text, speaker: sp, expr, role: tn.voice || p.voice || null, voice: cast[sp]?.voice || profile?.voice, ...delivery(cast[sp], sp ? expr : "neutral", baseRate) }); }));
   writeFileSync(path.join(out, "lines.json"), JSON.stringify(units));
   const edge = () => must("python", [path.join(here, "tts.py"), path.join(out, "lines.json"), path.join(out, "tts"), profile?.voice || "ko-KR-SunHiNeural", profile?.rate || "+25%"], { timeout: 300000 });
   // 음성 엔진: GPT-SoVITS(참조 음성의 목소리·억양을 따라 읽음)가 설치돼 있으면 그것, 아니면 edge-tts. profile.tts = "edge" 로 강제할 수 있다.
   let gsSpeed = 1.1; const root = path.join(here, ".."), gsPy = path.join(root, "tools", "gsv", "Scripts", "python.exe");
   // 구글 음성(Gemini TTS): voices.json 에서 engine 이 google 인 목소리. 대본 전체를 한 번에 읽혀 문장마다 자른다.
-  const vcAll = readJ(path.join(root, "voices.json"), { list: [] }), pick = (vcAll.list || []).find(x => x.id == (P.voice || profile?.voiceId || vcAll.default));
+  const vcAll = readJ(path.join(root, "voices.json"), { list: [] }); let pick = (vcAll.list || []).find(x => x.id == (P.voice || profile?.voiceId || vcAll.default));
   let made = false;
-  if (profile?.tts != "edge" && pick?.engine == "google" && !units.some(u => u.speaker)) {
+  if (profile?.tts != "edge" && pick?.engine == "google" && !units.some(u => u.role) && !units.some(u => u.speaker)) {
     log(`목소리: ${pick.name}`);
     try { const r = await must("python", [path.join(here, "tts_google.py"), path.join(out, "lines.json"), path.join(out, "tts"), pick.voice || "Kore", pick.model || "", pick.style || profile?.voiceStyle || ""], { timeout: 900000 }); made = true;
       const used = readJ(path.join(out, "tts", "check.json"), {}); if (used.engine) log(`음성 모델: ${used.engine} · 일치 ${used.score}`); }
@@ -81,9 +81,14 @@ export async function produce(dir, profile, log) {
   }
   // Qwen3-TTS 음성 복제(Orca-Reels 파일럿과 같은 방식): engine 이 qwen 인 목소리. voice/voices/<이름>/ref.wav + ref.txt
   const qwPy = path.join(root, "tools", "qw", "Scripts", "python.exe"), qd = pick ? path.join(root, "voice", "voices", pick.id) : "";
+  // 2인 대화: 문장에 역할(host 진행자 / analyst 해설자)이 있으면 voices.json 의 roles 가 가리키는 목소리로 읽는다
+  const roles = vcAll.roles || {}, dialog = units.some(u => u.role);
+  if (dialog) { pick = (vcAll.list || []).find(x => x.id == roles.analyst) || pick;
+    for (const u of units) { const d = path.join(root, "voice", "voices", roles[u.role || "analyst"] || ""); if (existsSync(path.join(d, "ref.wav"))) { u.ref = path.join(d, "ref.wav"); u.ref_text = path.join(d, "ref.txt"); } }
+    writeFileSync(path.join(out, "lines.json"), JSON.stringify(units)); }
   if (!made && profile?.tts != "edge" && pick?.engine == "qwen" && existsSync(qwPy) && existsSync(path.join(qd, "ref.wav")) && !units.some(u => u.speaker)) {
     log(`목소리: ${pick.name}`);
-    try { await must(qwPy, [path.join(here, "tts_qwen.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 1800000 }); made = true; }
+    try { await must(qwPy, [path.join(here, "tts_qwen.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 3000000 }); made = true; }
     catch (e) { log("Qwen 음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
   }
   if (made) {} else if (profile?.tts != "edge" && existsSync(gsPy) && !cast[units.find(u => u.speaker)?.speaker]) {
@@ -108,7 +113,7 @@ export async function produce(dir, profile, log) {
     const start = +(i ? t - GAP / 2 : 0).toFixed(2), t0 = t, words = [], turns = [];
     for (let u = 0; u < units.length; u++) { if (units[u].line != i) continue; const U = units[u];
       const d = await duration(path.join(out, "tts", `line_${pad(u)}.mp3`));
-      let ws = (tim[u] || []).map(w => ({ w: w.w, s: +(t + w.s).toFixed(2), e: +(t + w.e).toFixed(2) }));
+      let ws = (tim[u] || []).map(w => ({ w: w.w, s: +(t + w.s).toFixed(2), e: +(t + w.e).toFixed(2), ...(U.role == "host" ? { q: 1 } : {}) }));
       if (!ws.length) { const sp = U.text.split(" "); ws = sp.map((w, k) => ({ w, s: +(t + d * k / sp.length).toFixed(2), e: +(t + d * (k + 1) / sp.length).toFixed(2) })); }
       words.push(...ws); U.at = t; turns.push({ s: +t.toFixed(2), e: +(t + d + TURN_GAP).toFixed(2), speaker: U.speaker, expr: U.expr });
       t += d + TURN_GAP; }

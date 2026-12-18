@@ -63,5 +63,9 @@
    "name": "내 목소리",
    "speed": 1.1
   }
- ]
+ ],
+ "roles": {
+  "host": "q-host",
+  "analyst": "q-analyst"
+ }
 }
