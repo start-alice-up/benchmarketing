@@ -18,7 +18,15 @@ const plain = s => String(s).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, ""
 // 한 줄을 문장으로 나눈다(화면의 문장별 화자 선택과 같은 규칙)
 // 문장부호로 나누되, 한두 낱말짜리 토막("코다이.")은 앞 문장에 붙인다 — 따로 읽히면 발음이 뭉개진다
 // 고정판(P.layout.type == "board"): 항목마다 나오는 시각을 단다. key 낱말을 말하는 순간, 없으면 그 문장이 시작할 때
-export function boardData(P, scenes, dir) { const L = P.layout; if (!L || L.type != "board" || !(L.items || []).length) return null;
+export function boardData(P, scenes, dir) { const L = P.layout; if (!L) return null;
+  if (L.type == "panel") { const last = scenes.at(-1), adLast = last?.scene == "cta", tn = adLast ? last.turns || [] : [], adAt = tn.length > 1 ? Math.max(last.start, tn.at(-2).e - 0.1) : last?.start;
+    // 카드는 그 문장을 말하는 동안 떠 있다(key 낱말이 있으면 그 낱말부터)
+    const bare = x => String(x || "").replace(/[^0-9A-Za-z가-힣]/g, ""), cards = (L.cards || []).map(c => { const S = scenes[Math.min(scenes.length - 1, Math.max(0, (c.line | 0) - 1))] || {}, W = S.words || [], k = bare(c.key);
+      const w = k ? W.find((x, i) => bare(W.slice(i, i + 3).map(y => y.w).join("")).startsWith(k.slice(0, Math.max(2, Math.min(4, k.length))))) : null;
+      return { ...c, s: +(w ? w.s : (S.speak?.[0] ?? S.start ?? 0)).toFixed(2), e: +Math.min(S.end ?? 1e9, adLast && S == last ? adAt : 1e9).toFixed(2) }; });
+    cards.forEach((c, i) => { const nx = cards[i + 1]; if (nx && nx.s > c.s && nx.s < c.e) c.e = nx.s; });   // 한 문장에 카드가 둘이면 다음 카드가 뜰 때 바꾼다
+    return { ...L, cards, adLast, adAt }; }
+  if (L.type != "board" || !(L.items || []).length) return null;
   const bare = x => String(x || "").replace(/[^0-9A-Za-z가-힣]/g, ""), src = f => { const p = f && path.join(dir, "src", path.basename(f)); return p && existsSync(p) ? pathToFileURL(p).href : null; };
   let prev = 0; const items = L.items.map(it => { const S = scenes[Math.min(scenes.length - 1, Math.max(0, (it.line | 0) - 1))] || {}, W = S.words || [], k = bare(it.key);
     let w = k ? W.find((x, i) => x.s >= prev - 0.01 && bare(W.slice(i, i + 3).map(y => y.w).join("")).startsWith(k.slice(0, Math.max(2, Math.min(4, k.length))))) : null;

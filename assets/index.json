@@ -225,7 +225,8 @@
   "added": "2026-12-17",
   "used": [
    "pmxrz270b",
-   "pmxsekbeu"
+   "pmxsekbeu",
+   "pmxsonvmk"
   ]
  },
  {
@@ -357,7 +358,9 @@
    "뮤즈 초대 코드 · 2인 대화",
    "뮤즈 초대 코드 10억 토큰",
    "⑥ 마무리 — 고정댓글·팔로우·광고",
-   "⑥ 마무리 안내"
+   "⑥ 마무리 안내",
+   "챗GPT 개인정보 설정",
+   "⑧ 고정댓글 → 팔로우 → 광고"
   ],
   "source": "자사 프로젝트 CodaiAdmin",
   "license": "자사 자료",
@@ -366,7 +369,8 @@
   "used": [
    "pmxrz270b",
    "pmxdlg001",
-   "pmxsekbeu"
+   "pmxsekbeu",
+   "pmxsonvmk"
   ]
  },
  {
@@ -490,7 +494,8 @@
   "author": "Mixkit",
   "added": "2026-12-18",
   "used": [
-   "pmxsekbeu"
+   "pmxsekbeu",
+   "pmxsonvmk"
   ]
  },
  {
@@ -524,7 +529,8 @@
   "author": "Mixkit",
   "added": "2026-12-18",
   "used": [
-   "pmxsekbeu"
+   "pmxsekbeu",
+   "pmxsonvmk"
   ]
  },
  {
@@ -557,7 +563,8 @@
   "author": "Mixkit",
   "added": "2026-12-18",
   "used": [
-   "pmxsekbeu"
+   "pmxsekbeu",
+   "pmxsonvmk"
   ]
  },
  {
@@ -590,7 +597,8 @@
   "author": "Mixkit",
   "added": "2026-12-18",
   "used": [
-   "pmxsekbeu"
+   "pmxsekbeu",
+   "pmxsonvmk"
   ]
  },
  {
@@ -613,14 +621,55 @@
   "file": "video/cc63c9e486_talk_woman_floral_8814493.mp4",
   "kind": "video",
   "tags": [
-   "사람 말하는 인물 여성 카메라 정면 토킹헤드 talking head woman role:person"
+   "사람 말하는 인물 여성 카메라 정면 토킹헤드 talking head woman role:person",
+   "챗GPT 개인정보 설정",
+   "① 훅 — 누가 무엇을",
+   "③ 예고하고 붙잡기",
+   "⑤ 방법 2·3 — 데이터 제어",
+   "⑦ 결과 확인"
   ],
   "source": "https://www.pexels.com/video/woman-talking-and-looking-at-camera-8814493/",
   "license": "Pexels",
   "author": "",
   "added": "2026-12-18",
   "used": [
-   "pmxsekbeu"
+   "pmxsekbeu",
+   "pmxsonvmk"
+  ]
+ },
+ {
+  "id": "6af6b24419",
+  "file": "icon/6af6b24419_icon_lock.svg",
+  "kind": "icon",
+  "tags": [
+   "아이콘 lock 보안 개인정보",
+   "챗GPT 개인정보 설정",
+   "② 내가 얻는 것",
+   "⑥ 방법 4 — 메모리"
+  ],
+  "source": "https://tabler.io/icons",
+  "license": "MIT",
+  "author": "",
+  "added": "2026-12-18",
+  "used": [
+   "pmxsonvmk"
+  ]
+ },
+ {
+  "id": "dfcae3082a",
+  "file": "icon/dfcae3082a_icon_shield-check.svg",
+  "kind": "icon",
+  "tags": [
+   "아이콘 shield-check 보안 개인정보",
+   "챗GPT 개인정보 설정",
+   "④ 방법 1 — 임시 채팅"
+  ],
+  "source": "https://tabler.io/icons",
+  "license": "MIT",
+  "author": "",
+  "added": "2026-12-18",
+  "used": [
+   "pmxsonvmk"
   ]
  }
 ]

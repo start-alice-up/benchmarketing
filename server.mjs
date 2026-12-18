@@ -1,6 +1,7 @@
 // 릴스 제작기 서버: 화면(web/) + 작업 폴더(work/) + /api
 // 실행: node server.mjs  →  http://localhost:4710
 import http from "node:http";
+import { createHash } from "node:crypto";
 import { cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { capcut } from "./pipeline/capcut.mjs";
 import { agentPrompt } from "./pipeline/agent_prompt.mjs";
@@ -16,6 +17,9 @@ mkdirSync(WORK, { recursive: true }); mkdirSync(PROFILES, { recursive: true });
 const okId = id => /^[a-z0-9_-]{4,40}$/i.test(id || "") && !id.startsWith("_");
 const pdir = id => { if (!okId(id)) throw new Error("작업 id가 올바르지 않아요"); return path.join(WORK, id); };
 const load = id => { const p = readJ(path.join(pdir(id), "project.json")); if (!p) throw new Error("작업을 찾을 수 없어요"); return p; };
+// 대본 판 번호: 화면이 불러온 뒤 다른 곳(에이전트·다른 탭·제작)에서 대본이 바뀌었으면, 그 화면의 옛 대본으로 덮어쓰지 못하게 한다
+const revOf = p => createHash("sha1").update((p.plan || []).map(x => String(x.line)).join("\n")).digest("hex").slice(0, 10);
+const guard = (b, p) => { if ((Array.isArray(b.lines) || Array.isArray(b.finalLines) || Array.isArray(b.staging)) && b.rev && b.rev != revOf(p)) throw new Error("대본이 다른 곳에서 바뀌었어요. 새로 불러옵니다."); };
 const save = p => writeJ(path.join(pdir(p.id), "project.json"), p);
 const jobOf = id => readJ(path.join(pdir(id), "job.json"), null);
 const today = () => { const d = new Date(); return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`; };
@@ -40,7 +44,7 @@ const api = {
   "GET /api/projects": () => ({ projects: readdirSync(WORK).filter(okId).map(d => readJ(path.join(WORK, d, "project.json"))).filter(Boolean)
     .sort((a, b) => b.ts - a.ts).map(p => ({ id: p.id, name: p.name, sub: subOf(p), state: p.state, created: p.created, profile: p.profile, refs: (p.links || []).length,
       dur: Object.values(p.vids || {}).find(v => v.role == "out")?.dur || null, score: p.state == "done" ? p.score || null : null })) }),
-  "GET /api/project": q => { const p = load(q.id); return { project: { ...p, sub: subOf(p) }, job: jobOf(q.id) }; },
+  "GET /api/project": q => { const p = load(q.id); return { project: { ...p, sub: subOf(p), rev: revOf(p) }, job: jobOf(q.id) }; },
   "GET /api/prompt": q => ({ prompt: agentPrompt(load(q.id)) }),
   "GET /api/profiles": () => ({ profiles: profiles() }),
   "GET /api/voices": () => { const c = readJ(path.join(ROOT, "voices.json"), { list: [] }), d = id => path.join(ROOT, "voice", "voices", id);
@@ -49,7 +53,7 @@ const api = {
   "POST /api/new": () => { const id = "p" + Date.now().toString(36); mkdirSync(pdir(id), { recursive: true });
     const p = { id, name: "새 작업 " + today(), created: today(), ts: Date.now(), state: "new", profile: profiles()[0]?.id || "", links: [], materials: [], info: "", sources: [], vids: {} };
     save(p); return { project: { ...p, sub: subOf(p) } }; },
-  "POST /api/update": b => { const p = load(b.id); for (const k of ["links", "materials", "info", "profile"]) if (b[k] !== undefined) p[k] = b[k];
+  "POST /api/update": b => { const p = load(b.id); guard(b, p); for (const k of ["links", "materials", "info", "profile"]) if (b[k] !== undefined) p[k] = b[k];
     if (b.cast && typeof b.cast == "object") p.cast = Object.keys(b.cast).length ? b.cast : null;
     if (Number.isInteger(b.cover) && p.covers?.[b.cover]) { p.cover = p.covers[b.cover]; if (p.coverFiles?.[b.cover]) p.coverFile = p.coverFiles[b.cover]; }
     if (b.agent && typeof b.agent == "object") p.agent = Object.fromEntries(["account", "topic", "ego", "count"].map(k => [k, String(b.agent[k] ?? "").slice(0, 300)]));
@@ -71,7 +75,7 @@ const api = {
     // 문장별 화자·미디어 선택
     if (b.layout && typeof b.layout == "object") { p.layout = { ...b.layout, lock: true }; p.coverFiles = []; }
     if (Array.isArray(b.staging)) b.staging.forEach((s, i) => { if (p.plan?.[i]) { p.plan[i].speaker = s.speaker || null; p.plan[i].expr = s.expr || "neutral"; p.plan[i].turns = Array.isArray(s.turns) ? s.turns.map(t => ({ speaker: t.speaker || null, expr: t.expr || "neutral", ...(t.voice ? { voice: t.voice } : {}) })) : undefined; p.plan[i].media = s.media?.file ? s.media : null; } });
-    save(p); return { ok: true }; },
+    save(p); return { ok: true, rev: revOf(p) }; },
   "POST /api/rename": b => { const p = load(b.id); p.name = String(b.name).slice(0, 60); save(p); return { ok: true }; },
   "POST /api/delete": b => { mkdirSync(TRASH, { recursive: true }); renameSync(pdir(b.id), path.join(TRASH, b.id + "_" + Date.now())); return { ok: true }; },
   "POST /api/profile": b => { if (!okId(b.id)) throw new Error("프로필 id는 영문·숫자로 적어 주세요"); writeJ(path.join(PROFILES, b.id + ".json"), b); return { ok: true }; },
@@ -94,7 +98,7 @@ const api = {
     const { thumbs } = await import("./pipeline/thumbs.mjs");
     startJob(p.id, "thumbs", log => thumbs(pdir(p.id), profiles().find(x => x.id == p.profile), log)); return { ok: true }; },
   "GET /api/theory": async () => { const { THEORY } = await import("./pipeline/refan.mjs"); return THEORY; },
-  "POST /api/render": async b => { const p = load(b.id);
+  "POST /api/render": async b => { const p = load(b.id); guard(b, p);
     if (!(p.plan || []).length) throw new Error("먼저 기획하기로 기획안을 만들어 주세요");
     if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan[i] && l) { p.plan[i].line = l; p.pairs[i][3][1] = l; } });
     p.state = "rendering"; save(p);

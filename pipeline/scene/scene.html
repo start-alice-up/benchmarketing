@@ -46,7 +46,7 @@ html,body{margin:0;background:#000}
 /* 표지: 프로필 격자에서 가운데만 잘려 보이므로 글자를 가운데 높이에 크게 둔다 */
 #stage.cover #dim.on{background:linear-gradient(#0007,#000a 45%,#000c)}
 #stage.cover .sc{top:520px;height:880px;justify-content:center;gap:22px}
-#stage.cover .clogo{width:190px;height:190px;object-fit:contain;border-radius:44px;background:#fff;padding:22px;box-shadow:0 12px 40px #0008;margin-bottom:10px}
+#stage.cover .clogo{width:170px;height:170px;object-fit:contain;filter:drop-shadow(0 0 3px #111) drop-shadow(0 6px 10px #000a);margin-bottom:10px}
 #stage.cover .band{font-size:50px;padding:10px 26px}
 #stage.cover .big{font-size:158px;letter-spacing:-5px;line-height:1.08;white-space:nowrap}
 #stage.cover .sub{font-size:158px;font-weight:900;letter-spacing:-5px;line-height:1.08;color:var(--accent);opacity:1;white-space:nowrap}
@@ -59,11 +59,12 @@ html,body{margin:0;background:#000}
 /* 고정판(board): 레퍼런스가 "위에 고정 제목 + 말할 때마다 채워지는 번호 목록"일 때. 장면 카드 대신 한 판이 영상 내내 유지된다 */
 #board{position:absolute;inset:0;display:none}#stage.board #board{display:block}
 #stage.board #scs .sc:not(.end){display:none!important}#stage.board:not(.adnow) #scs .sc{display:none!important}#stage.board #dim.on{background:linear-gradient(#0008,#0005 30%,#0007)}
-#stage.board.adnow #board{display:none}#stage.board:not(.adnow) #cap{display:none}
+#stage.board.adnow #board{display:none}#stage.board:not(.panel):not(.adnow) #cap{display:none}
 #board .ot{paint-order:stroke fill;-webkit-text-stroke:12px #111;text-shadow:0 6px 0 #111}
 .bk{position:absolute;left:70px;right:70px;top:236px;font-size:50px;font-weight:600;color:#fff;letter-spacing:-1px;-webkit-text-stroke:8px #111;paint-order:stroke fill}
 .bt{position:absolute;left:66px;right:66px;top:306px;font-size:124px;font-weight:900;line-height:1.1;letter-spacing:-4px;color:var(--b1);white-space:pre}.bt mark{background:none;color:var(--b2)}
-.bi{position:absolute;left:70px;top:470px;display:flex;gap:22px}.bi img{width:116px;height:116px;object-fit:contain;background:#fff;border-radius:22px;padding:16px;box-sizing:border-box;box-shadow:0 6px 0 #1118}.bi img.dk{background:#111}
+.bi{position:absolute;left:70px;top:470px;display:flex;gap:22px}/* 아이콘·로고는 칸(바탕 상자) 없이 모양만 올린다(누끼). 어디서든 보이게 어두운 외곽 그림자만 */
+.bi img{width:112px;height:112px;object-fit:contain;filter:drop-shadow(0 0 3px #111) drop-shadow(0 0 3px #111) drop-shadow(0 5px 6px #000a)}
 .bl{position:absolute;left:70px;right:60px;top:640px;display:flex;flex-direction:column;gap:var(--bg,18px)}
 .bl div{display:flex;gap:20px;align-items:baseline;font-size:var(--bf,62px);font-weight:800;letter-spacing:-1.6px;color:#fff;white-space:nowrap;-webkit-text-stroke:9px #111;paint-order:stroke fill}
 .bl div i{flex:none;font-style:normal;min-width:1.5em}.bl div b{font-weight:800;visibility:hidden}.bl div.on b{visibility:visible}.bl div.cur{color:var(--b1)}
@@ -77,6 +78,20 @@ html,body{margin:0;background:#000}
 #stage.board.person .be{left:60px}
 /* 인물 표지: 제목이 얼굴을 가리지 않게 위쪽에(프로필 격자의 가운데 3:4 안에는 들어온다) */
 #stage.cover.board.person .bk{top:256px;font-size:54px}#stage.cover.board.person .bt{top:330px;font-size:132px}
+/* 제목판(panel): 레퍼런스가 "위에 검은 제목판 고정 + 인물 전체 화면 + 가운데 한 줄 말자막 + 증거 카드"일 때 */
+#stage.board.panel.person #bg img{transform:none!important;transition:none}
+#stage.board.panel #dim.on{background:linear-gradient(#0003,#0000 40%,#0003)}
+#stage.board.panel.card #bg img{filter:blur(22px) brightness(.42);transform:scale(1.08)!important}
+.pt{position:absolute;left:70px;right:70px;top:270px;background:#0a0a0a;border-radius:30px;padding:36px 24px 42px;text-align:center;box-shadow:0 10px 30px #0006}
+.pt b{display:block;font-weight:900;font-size:92px;line-height:1.2;letter-spacing:-3.5px;color:#fff;white-space:nowrap;transform:skewX(-4deg)}.pt b.l2{color:var(--b1)}
+.pc{position:absolute;left:44px;right:44px;top:640px;background:#fff;color:#16181d;border-radius:22px;padding:30px 44px 34px;display:none;box-shadow:0 14px 40px #0008}
+.pc.on{display:block}.pc small{display:block;font-size:34px;font-weight:500;color:#8a9099;margin-bottom:8px}
+.pc .r{display:flex;align-items:center;gap:18px;padding:17px 0;font-size:50px;font-weight:600;letter-spacing:-1.2px;white-space:nowrap}.pc .r+.r{border-top:2px solid #eceef1}
+.pc .r.hi{font-weight:800}.pc .r.hi::after{content:"";flex:none;width:44px;height:44px;border:5px solid #16181d;border-radius:50%;margin-left:6px}
+.pc .r em{font-style:normal;margin-left:auto;font-size:38px;font-weight:700;color:#fff;background:var(--b2);border-radius:8px;padding:4px 16px}
+#stage.board.panel:not(.adnow) #cap{top:1236px;left:60px;right:60px;text-align:center;font-size:64px;font-weight:700}
+#stage.board.panel:not(.adnow) #cap span{background:none;padding:0;-webkit-text-stroke:9px #111;paint-order:stroke fill;text-shadow:0 4px 10px #000a}
+#stage.cover.board.panel .pt{top:300px}#stage.cover.board.panel .pt b{font-size:104px}
 </style></head>
 <body><div id="stage"><div id="bg"><img id="bgi" alt=""></div><div id="dim"></div>
 <div id="scs"></div><div id="board"></div>
@@ -111,6 +126,11 @@ function build(s) {
 // 고정판 만들기: 제목의 <mark>…</mark>는 강조색
 const bmark = s => esc(s).replace(/&lt;mark&gt;/g, "<mark>").replace(/&lt;\/mark&gt;/g, "</mark>");
 function buildBoard(B) { const st = $("stage").style; st.setProperty("--b1", B.colors?.title || "#FFE600"); st.setProperty("--b2", B.colors?.mark || "#E3241B");
+  if (B.type == "panel") { $("board").innerHTML = `<div class="pt"><b>${esc(B.title || "")}</b>${B.title2 ? `<b class="l2">${esc(B.title2)}</b>` : ""}</div>`
+      + (B.cards || []).map(c => `<div class="pc" data-s="${c.s ?? 1e9}" data-e="${c.e ?? 1e9}">${c.title ? `<small>${esc(c.title)}</small>` : ""}${(c.rows || []).map((r, k) => `<div class="r${k == c.hi ? " hi" : ""}">${esc(r)}${k == c.hi && c.tag ? `<em>${esc(c.tag)}</em>` : ""}</div>`).join("")}</div>`).join("");
+    const fitP = () => { document.querySelectorAll(".pt b").forEach(t => { t.style.fontSize = ""; let f = parseFloat(getComputedStyle(t).fontSize); const max = t.parentElement.clientWidth - 48; while (t.scrollWidth > max && f > 50) { f -= 3; t.style.fontSize = f + "px"; } });
+      const pb = document.querySelector(".pt").getBoundingClientRect().bottom; document.querySelectorAll(".pc").forEach(c => { c.style.top = (pb + 44) + "px"; c.querySelectorAll(".r").forEach(r => { r.style.fontSize = ""; let g = 50; while (r.scrollWidth > r.clientWidth && g > 30) { g -= 2; r.style.fontSize = g + "px"; } }); }); };
+    requestAnimationFrame(fitP); setTimeout(fitP, 60); window.fitBoard = fitP; return; }
   const n = (B.items || []).length; if (B.person) { st.setProperty("--bf", (n > 14 ? 32 : n > 10 ? 38 : 44) + "px"); st.setProperty("--bg", (n > 14 ? 10 : n > 10 ? 16 : 22) + "px"); } else st.setProperty("--bf", (n > 14 ? 40 : n > 10 ? 48 : n > 8 ? 56 : n > 6 ? 66 : 76) + "px"); if (!B.person) st.setProperty("--bg", (n > 14 ? 8 : n > 10 ? 12 : n > 8 ? 16 : n > 6 ? 20 : 26) + "px");
   $("board").innerHTML = (B.kicker ? `<div class="bk">${esc(B.kicker)}</div>` : "") + `<div class="bt ot">${bmark(B.title || "")}</div>`
     + `<div class="bi">${(B.icons || []).map(u => `<img${/\/icon_[^/]*$/.test(u) ? ' class="dk"' : ""} src="${esc(u)}" alt="">`).join("")}</div>`
@@ -125,7 +145,7 @@ const fitCover = () => document.querySelectorAll("#stage.cover .big,#stage.cover
 window.setup = data => { requestAnimationFrame(fitCover); setTimeout(fitCover, 60); D = data; const stage = $("stage"), st = stage.style, th = D.theme || {};
   for (const k of ["bg", "ink", "accent", "alert", "good"]) st.setProperty("--" + k, th[k] || { bg: "#0b0d12", ink: "#fff", accent: "#ffd60a", alert: "#e5343d", good: "#6ea800" }[k]);
   if (th.on) st.setProperty("--on", th.on);
-  stage.classList.toggle("cover", !!D.cover); stage.classList.toggle("board", !!D.board); stage.classList.toggle("person", !!D.board?.person); $("board").innerHTML = ""; if (D.board) buildBoard(D.board);
+  stage.classList.toggle("cover", !!D.cover); stage.classList.toggle("board", !!D.board); stage.classList.toggle("person", !!D.board?.person); stage.classList.toggle("panel", D.board?.type == "panel"); stage.classList.remove("card"); $("board").innerHTML = ""; if (D.board) buildBoard(D.board);
   const C = D.chars || {}; stage.classList.toggle("chars", !D.cover && Object.keys(C).length > 0 && D.scenes.some(s => s.speaker));
   stage.classList.toggle("three", Object.keys(C).length > 2);
   // 캐릭터: 내 그림(url)이 있으면 그걸 쓰고, 없으면 특징대로 그린다. 이름표(badge)가 그림 안에 있으면 아래 이름은 생략
@@ -148,7 +168,8 @@ window.seek = async t => { if (!D) return;
   // 사람이 말하는 배경 영상: 영상 내내 한 클립을 이어서(끝나면 처음부터) 깐다
   if (D.board?.bg && !D.cover) { const b = D.board.bg; m2 = { type: "video", place: "bg", dir: b.dir, n: b.n, fps: b.fps, motion: "none" }; u2 = (Math.floor(t * b.fps) % b.n) / b.fps; }
   if (D.board) { $("stage").classList.toggle("adnow", !D.cover && S.scene == "cta" && !!D.board.adLast && t >= (D.board.adAt ?? S.start)); const rows = [...document.querySelectorAll(".bl div")]; let last = -1; rows.forEach((d, i) => { const on = !D.cover && t >= +d.dataset.t; d.classList.toggle("on", on); if (on) last = i; }); rows.forEach((d, i) => d.classList.toggle("cur", i == last));
-    const be = document.querySelector(".be"); if (be) be.classList.toggle("on", !D.cover && t >= +be.dataset.t); }
+    const be = document.querySelector(".be"); if (be) be.classList.toggle("on", !D.cover && t >= +be.dataset.t);
+    let anyCard = false; document.querySelectorAll(".pc").forEach(c => { const on = !D.cover && t >= +c.dataset.s && t < +c.dataset.e; c.classList.toggle("on", on); anyCard = anyCard || on; }); $("stage").classList.toggle("card", anyCard); }
   const bgi = $("bgi"), bgOn = m2 && (m2.place == "bg" || m2.place == "full") && !($("stage").classList.contains("adnow"));
   bgi.style.display = bgOn ? "block" : "none"; $("dim").className = bgOn ? (m2.place == "full" ? "full" : "on") : "";
   if (bgOn) { jobs.push(setImg(bgi, frameUrl(m2, u2))); bgi.style.transform = D.board ? "" : motion(m2.motion, k); }

@@ -18,7 +18,9 @@ export function coverBg(P, dir) {
   return existsSync(f) ? { type: "image", url: pathToFileURL(f).href, place: "bg", motion: "none" } : null;
 }
 // 고정판 레이아웃이면 표지도 같은 판으로: 띠 = 윗줄 작은 글, l1 = 제목(노랑), l2 = 강조(빨강) 둘째 줄, 번호 목록은 비워 둔다(무엇이 채워질지 궁금하게)
-export function coverBoard(P, dir, c) { const L = P.layout; if (!L || L.type != "board" || !c) return null;
+export function coverBoard(P, dir, c) { const L = P.layout; if (!L || !c) return null;
+  if (L.type == "panel") return { ...L, title: c.l1 || L.title, title2: c.l2 || "", cards: [], bg: null, person: !!L.bg };
+  if (L.type != "board") return null;
   const src = f => { const p = f && path.join(dir, "src", path.basename(f)); return p && existsSync(p) ? pathToFileURL(p).href : null; };
   return { ...L, kicker: c.band || "", title: (c.l1 || "") + (c.l2 ? `\n<mark>${c.l2}</mark>` : ""), icons: [c.logo, ...(L.icons || [])].filter((x, i, a) => x && a.indexOf(x) == i).map(src).filter(Boolean), items: (L.items || []).map(x => ({ text: x.text, t: 1e9 })), endLabel: null, bg: null, person: !!L.bg }; }
 export const coverScene = (c, media, logo) => ({ scene: "hook", start: 0, end: 1, data: { label: c.band, big: c.l1, sub: c.l2, logo }, words: [], media });

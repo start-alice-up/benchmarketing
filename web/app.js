@@ -11,8 +11,11 @@ $("logo").innerHTML = BRAND.logo; $("bname").textContent = BRAND.name; document.
 
 function toast(m, t = 2600) { const e = $("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove("on"), t); }
 async function api(path, body) {
+  // 대본을 보내는 요청에는 이 화면이 불러온 대본의 판 번호를 같이 보낸다(옛 화면이 새 대본을 덮어쓰지 않게)
+  if (body && typeof P != "undefined" && P && body.id == P.id && (body.lines || body.finalLines || body.staging) && P.rev) body = { ...body, rev: P.rev };
   const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || r.statusText); return j;
+  const j = await r.json(); if (!r.ok || j.error) { if (/다른 곳에서 바뀌었어요/.test(j.error || "") && P) setTimeout(() => openRun(P.id), 50); throw new Error(j.error || r.statusText); }
+  if (j.rev && P && body?.id == P.id) P.rev = j.rev; return j;
 }
 function ask({ title, msg = "", input = null, ok = "확인", danger = false }) {
   return new Promise(res => { const m = $("modal"), i = $("mInput"), o = $("mOk");

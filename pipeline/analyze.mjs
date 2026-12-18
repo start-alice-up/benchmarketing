@@ -171,7 +171,7 @@ export async function layout(dir, log = () => {}) {
   const pf = path.join(dir, "project.json"), P = readJ(pf); if (!P.plan?.length) return;
   const k = Object.keys(P.ra || {})[0], R = k && P.ra[k]; if (!R?.design) { log("레퍼런스 디자인 분석이 없어 화면 틀은 그대로 둡니다"); return; }
   log("화면 틀을 중점 레퍼런스에 맞추는 중…");
-  const j = await askJSON({ dir, name: "layout", log, check: x => !["board", "scenes"].includes(x.type) ? "type은 board 또는 scenes" : x.type == "board" && (!x.title || !Array.isArray(x.items) || !x.items.length) ? "board면 title과 items가 있어야 함" : null,
+  const j = await askJSON({ dir, name: "layout", log, check: x => !["board", "panel", "scenes"].includes(x.type) ? "type은 board, panel, scenes 중 하나" : x.type == "panel" && !x.title ? "panel이면 title이 있어야 함" : x.type == "board" && (!x.title || !Array.isArray(x.items) || !x.items.length) ? "board면 title과 items가 있어야 함" : null,
     prompt: `인스타그램 릴스의 화면 틀을 중점 레퍼런스와 같게 정합니다. 내용은 우리 대본, 틀(글자 자리·색·굵기·움직이는 방식)은 레퍼런스입니다.
 
 ## 중점 레퍼런스의 화면
@@ -184,7 +184,12 @@ ${P.plan.map((p, i) => `${i + 1}. ${strip(p.line)}`).join("\n")}
 ${(P.sources || []).join("\n") || "(없음)"}
 
 ## 고를 것
-- type: 레퍼런스가 "화면 위에 제목이 고정되고 목록·글이 말에 맞춰 하나씩 쌓이는" 꼴이면 "board". 장면마다 큰 글자 카드가 통째로 바뀌는 꼴이면 "scenes".
+- type: 레퍼런스가 "화면 위에 제목이 고정되고 목록·글이 말에 맞춰 하나씩 쌓이는" 꼴이면 "board". "위에 색 제목판(상자)이 고정되고 인물이 화면 전체에 나오며, 말자막이 가운데 한 줄로 바뀌고, 증거를 보일 때 카드·화면 캡처를 띄우는" 꼴이면 "panel". 장면마다 큰 글자 카드가 통째로 바뀌는 꼴이면 "scenes".
+- panel일 때:
+  - title, title2: 제목판 두 줄(각 12자 이내). 둘째 줄이 강조색. 레퍼런스 제목판과 같은 말맛으로, 대본에 있는 사실만.
+  - colors: {"title":"둘째 줄 강조색","mark":"딱지 색"} — 레퍼런스 색 그대로.
+  - bg: 넣은 파일 중 사람이 말하는 영상(mp4) 파일명.
+  - cards: 레퍼런스가 증거·화면을 띄우는 자리에 우리가 띄울 흰 카드. [{"line":문장 번호,"key":"카드가 뜰 때 말하는 낱말(문장 그대로)","title":"카드 윗줄 작은 글(예: 설정)","rows":["줄1","줄2","줄3"],"hi":동그라미 칠 줄 번호(0부터),"tag":"그 줄 끝 딱지(예: 끄기, 없으면 빈칸)"}]. 메뉴 경로·순서처럼 따라 할 것만, 대본에 있는 이름 그대로. 2~5장. 광고 문장에는 넣지 않습니다.
 - board일 때:
   - kicker: 제목 윗줄의 작은 글(레퍼런스 윗줄과 같은 역할, 14자 이내).
   - title: 고정 제목 한 줄(12자 안팎). 레퍼런스가 숫자·낱말 하나만 다른 색으로 키웠다면 같은 자리를 <mark>…</mark>로 감쌉니다.
@@ -195,9 +200,9 @@ ${(P.sources || []).join("\n") || "(없음)"}
   - endLabel: 레퍼런스가 끝에 댓글·팔로우 안내 라벨을 띄우면 같은 역할의 한 줄(없으면 빈칸).
 - 레퍼런스의 약점(drop)에 적힌 것은 따라 하지 않습니다(글씨가 작다면 키웁니다).
 
-JSON만 답합니다: {"type":"board","kicker":"","title":"","colors":{"title":"#","mark":"#"},"icons":[""],"items":[{"line":1,"key":"","text":""}],"bg":"","endLabel":"","why":"레퍼런스의 무엇을 옮겼는지 한 줄"}` });
+JSON만 답합니다(panel이면 {"type":"panel","title":"","title2":"","colors":{},"bg":"","cards":[…],"why":""}): {"type":"board","kicker":"","title":"","colors":{"title":"#","mark":"#"},"icons":[""],"items":[{"line":1,"key":"","text":""}],"bg":"","endLabel":"","why":"레퍼런스의 무엇을 옮겼는지 한 줄"}` });
   const Q = readJ(pf); Q.layout = j; Q.layoutFor = Q.plan.map(p => strip(p.line)).join("\n"); Q.coverFiles = []; writeJ(pf, Q);
-  log(`화면 틀: ${j.type == "board" ? "고정 제목 + 채워지는 목록" : "장면 카드"} — ${j.why || ""}`);
+  log(`화면 틀: ${{ board: "고정 제목 + 채워지는 목록", panel: "제목판 + 인물 + 가운데 말자막 + 카드" }[j.type] || "장면 카드"} — ${j.why || ""}`);
 }
 
 export async function restage(dir, profile, log) {
