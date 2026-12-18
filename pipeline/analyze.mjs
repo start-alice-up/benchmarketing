@@ -1,5 +1,7 @@
 // 기획하기: 레퍼런스 받기 → 컷·받아쓰기·수치 → AI가 성공 공식 10 + 기획안
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { readFileSync, mkdirSync } from "node:fs";
 import { fetchRef, analyzeVideo } from "./media.mjs";
 import { askJSON } from "./ai.mjs";
 import { readJ, writeJ, pad, existsSync } from "./util.mjs";
@@ -23,7 +25,7 @@ function prompt(P, profile) {
 
 ## 내 계정
 ${profile ? `이름: ${profile.name} · 분야: ${profile.field}\n말투: ${profile.tone}\n지켜야 할 규칙: ${(profile.rules || []).join(" / ")}${profile.ad ? `\n끝 광고(마지막 cta 문장에만): ${profile.ad}` : ""}` : "(프로필 없음 — 중립적인 정보 전달 말투)"}
-
+${styleNote()}
 ## 사실 메모 (대본에 쓸 수 있는 사실은 여기 적힌 것뿐입니다)
 ${P.info || "(비어 있음)"}
 
@@ -50,7 +52,7 @@ ${refs.length > 1 ? `- 레퍼런스 A가 중점 레퍼런스입니다. 구성(�
 - 평소에 안 쓰는 말투를 쓰지 않습니다. 나쁜 예 → 고친 예: "댓글에 놓을게요/둘게요" → "댓글에 있어요", "~해 두면 계속 올라와요" → "~하려면 팔로우하세요", "~을 만나 보세요", "~해 보시는 건 어떨까요", "~랍니다", "~하답니다", "~되겠습니다". 번역한 듯한 말, 문어체, 광고 문구 투도 안 됩니다. 쓰기 전에 소리 내어 읽었을 때 실제로 친구나 손님에게 하는 말인지 따져 보고, 어색하면 더 흔한 말로 바꿉니다. 제목·설명·고정댓글에도 똑같이 적용합니다.
 - AI가 만든 티가 나는 표현을 쓰지 않습니다: "~의 시대", "혁신", "놀라운", "지금 바로", 뜻 없는 감탄, 같은 틀의 문장 반복, 이모지 나열. 사람이 친구에게 말하듯 짧게 씁니다.
 - 화면 요소: 레퍼런스가 쓴 요소(브랜드 로고·아이콘·화면 캡처·사진)의 종류와 쓰임새를 보고 같은 자리에 같은 종류를 씁니다. 필요한데 파일 목록에 없으면 need에 [{"kind":"photo|icon|logo|video","query":"찾을 말","for":"몇 번째 문장에 어떻게 쓸지"}]로 적습니다.
-${P.format == "dialog" ? `- 형식은 2인 대화입니다(화면에 캐릭터는 없고 목소리만 둘). 진행자(host)가 묻고 해설자(analyst)가 답합니다. plan의 각 줄은 "진행자의 질문 한 문장 + 해설자의 답 한두 문장"이고, turns에 문장 순서대로 [{"voice":"host"},{"voice":"analyst"}]를 적습니다.
+${P.format == "dialog" ? `- 형식은 2인 대화입니다(화면에 캐릭터는 없고 목소리만 둘). 진행자(host)와 해설자(analyst)가 번갈아 말합니다. 묻고 답하는 틀을 줄마다 반복하지 말고, 위 "대본 방향"의 전개를 두 목소리가 나눠 맡습니다(진행자: 소개·예고·집중 요청, 해설자: 방법·결과·마무리). 질문은 꼭 필요할 때 한두 번만. plan의 각 줄은 "진행자의 질문 한 문장 + 해설자의 답 한두 문장"이고, turns에 문장 순서대로 [{"voice":"host"},{"voice":"analyst"}]를 적습니다.
   · 첫 줄: 진행자가 주제와 질문을 한 문장에 함께 말합니다(표지 문구와 같은 약속). 해설자는 결론이나 원인부터 짧게 답합니다.
   · 다음 질문은 바로 앞의 답을 이어받습니다("아, 그래서 ~예요?", "그럼 ~는요?"). 질문은 20자 이내, 답은 40자 이내.
   · 진행자는 시청자가 속으로 할 법한 질문만 합니다. 감탄만 하는 줄("와 대박")은 쓰지 않습니다.
@@ -144,6 +146,58 @@ export async function covers(dir, profile, log) {
   const Q = readJ(pf); Q.covers = j.covers; Q.cover = j.covers[0]; Q.coverFiles = []; writeJ(pf, Q);
 }
 
+// ── 사용자가 고친 대본에서 배우기 ──
+const LEARN = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "learn");
+const strip = s => String(s || "").replace(/<[^>]+>/g, "");
+// 기획 프롬프트에 넣는 '대본 방향': learn/script_style.md + 최근에 고친 예시 3건
+export function styleNote() {
+  const f = path.join(LEARN, "script_style.md"), ed = readJ(path.join(LEARN, "script_edits.json"), []);
+  const rules = existsSync(f) ? readFileSync(f, "utf8").split("\n").filter(l => !l.startsWith("# ") && l.trim()).slice(3).join("\n") : "";
+  const ex = ed.slice(-3).map(e => `### ${e.topic || e.id}\n제목  AI: ${e.before.title}\n제목  고침: ${e.after.title}\n${e.after.lines.map((l, i) => `${i + 1}. AI: ${e.before.lines[i] ?? "(없음)"}\n   고침: ${l}`).join("\n")}\n고정댓글 AI: ${String(e.before.pinned).replace(/\n/g, " / ")}\n고정댓글 고침: ${String(e.after.pinned).replace(/\n/g, " / ")}`).join("\n\n");
+  return rules || ex ? `\n## 대본 방향 (사용자가 직접 고친 대본에서 나온 것 — 아래 다른 규칙과 부딪히면 이쪽을 따릅니다)\n${rules}\n${ex ? `\n### 사용자가 실제로 고친 예 (AI가 쓴 것 → 사용자가 고친 것). 고친 쪽의 전개·말투·길이를 따릅니다\n${ex}\n` : ""}` : "";
+}
+// AI가 쓴 초안과 지금 대본이 다르면 learn/script_edits.json 에 남긴다(작업마다 한 건, 다시 고치면 덮어씀)
+export function learnEdits(dir) {
+  const P = readJ(path.join(dir, "project.json")), d = P.aiDraft; if (!d || !P.plan?.length) return false;
+  const now = { lines: P.plan.map(p => strip(p.line)), title: P.title || "", caption: P.caption || "", pinned: P.pinned || "" };
+  if (JSON.stringify(now) == JSON.stringify(d)) return false;
+  const f = path.join(LEARN, "script_edits.json"), all = readJ(f, []).filter(e => e.id != P.id);
+  all.push({ id: P.id, date: new Date().toISOString().slice(0, 10), topic: P.name, before: d, after: now });
+  mkdirSync(LEARN, { recursive: true }); writeJ(f, all); return true;
+}
+// 대본을 고친 뒤: 고친 문장에 맞게 화면 글(data)·장면 종류·넣을 자료·말하는 사람(turns)을 다시 짠다. 문장은 건드리지 않는다.
+export async function restage(dir, profile, log) {
+  const pf = path.join(dir, "project.json"), P = readJ(pf); if (!P.plan?.length) throw new Error("먼저 기획을 만들어 주세요.");
+  log("고친 대본에 맞춰 화면 다시 짜는 중…");
+  const dialog = P.format == "dialog";
+  const j = await askJSON({ dir, name: "restage", log, check: x => !Array.isArray(x.plan) || x.plan.length != P.plan.length || x.plan.some(p => !p.scene || !p.data) ? `plan은 ${P.plan.length}개, 각 {role,scene,data,media,turns}` : null,
+    prompt: `사용자가 릴스 대본을 직접 고쳤습니다. 문장은 한 글자도 바꾸지 말고, 문장마다 화면에 띄울 것만 다시 짭니다.
+
+## 고친 대본
+${P.plan.map((p, i) => `${i + 1}. ${strip(p.line)}`).join("\n")}
+
+## 넣을 수 있는 사진·영상 파일
+${(P.sources || []).join("\n") || "(없음)"}
+
+## 규칙
+- role: 이 문장이 하는 일을 "① 이름" 꼴로.
+- scene: hook|number|compare|list|date|quote|cta 중 문장 내용에 맞는 것. 마지막 문장은 cta.
+- data: {"label":"띠 문구(8자 안팎)","big":"큰 글자(12자 이내, 문장의 핵심 숫자·낱말)","sub":"보조 문구(없으면 빈칸)","items":[["번호나 이름","화면에 보일 글"]]}. 문장에 없는 사실·숫자를 화면에 넣지 않습니다. 확인 못 한 값(○○)도 넣지 않습니다. cta는 label에 주소, big에 한 줄.
+- mark: 문장에서 강조할 낱말 1~3개(문장에 있는 그대로).
+- media: 파일 목록에서 {"file":"…","place":"bg|card|logo|full","motion":"zoomin|zoomout|panleft|panright|panup|none"} 또는 null. 사진이 있으면 첫 문장을 포함해 절반 안팎의 문장에 bg로 깔고, 아이콘·로고는 나머지에 logo로. 같은 사진을 연달아 쓰지 않습니다.
+${dialog ? `- turns: 목소리가 둘(host 진행자, analyst 해설자)입니다. 문장부호(. ? !)로 나눈 문장 순서대로 [{"voice":"host"},…]. 소개·예고·집중 요청은 host, 방법·결과·마무리는 analyst. 한 줄이 한 문장이면 하나만. 마지막 줄은 전부 analyst.` : `- turns: 빈 배열.`}
+
+JSON만 답합니다: {"plan":[{"role":"","scene":"","data":{},"mark":[""],"media":null,"turns":[]}, … ${P.plan.length}개]}` });
+  const Q = readJ(pf);
+  Q.plan.forEach((p, i) => { const n = j.plan[i]; let line = strip(p.line);
+    for (const m of (n.mark || []).filter(m => m && line.includes(m)).slice(0, 3)) line = line.replace(m, `<mark>${m}</mark>`);
+    Object.assign(p, { role: n.role || p.role, scene: n.scene, data: n.data, media: n.media?.file && (Q.sources || []).includes(n.media.file) ? n.media : null, line,
+      turns: (n.turns || []).map(t => ({ speaker: null, expr: "neutral", ...(t.voice ? { voice: t.voice } : {}) })) });
+    if (Q.pairs?.[i]) { Q.pairs[i][0] = p.role; Q.pairs[i][3][1] = line; } });
+  Q.stagedFor = Q.plan.map(p => strip(p.line)).join("\n");
+  writeJ(pf, Q);
+}
+
 export async function analyze(dir, profile, log) {
   const pf = path.join(dir, "project.json");
   await ingest(dir, log);
@@ -168,6 +222,9 @@ export async function analyze(dir, profile, log) {
   });
   P.unverified = j.unverified || [];
   P.cover = j.covers[0]; P.caption = j.caption || ""; P.hashtags = j.hashtags || []; P.pinned = j.pinned || "";
+  // AI가 쓴 초안을 남겨 둔다 → 사용자가 고치면 무엇이 달라졌는지 learn/ 에 쌓인다
+  P.aiDraft = { lines: j.plan.map(p => strip(p.line)), title: j.title, caption: j.caption || "", pinned: j.pinned || "" };
+  P.stagedFor = P.aiDraft.lines.join("\n");
   P.state = "planned";
   writeJ(pf, P);
 }

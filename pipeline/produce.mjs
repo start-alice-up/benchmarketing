@@ -8,6 +8,7 @@ import { refTable } from "./analyze.mjs";
 import { duration, frames, lufs } from "./media.mjs";
 import { must, readJ, writeJ, pad, existsSync, ENV } from "./util.mjs";
 import { coverBg, coverScene } from "./thumbs.mjs";
+import { measureRefs, pickSound, mixSound } from "./sound.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = createRequire(import.meta.url)("playwright-core");   // 상위 폴더(benchmarketing)의 node_modules 사용
@@ -142,6 +143,18 @@ export async function produce(dir, profile, log) {
   const fc = units.map((U, i) => `[${i}:a]adelay=${Math.round(U.at * 1000)}:all=1[a${i}]`).join(";") + ";" + units.map((_, i) => `[a${i}]`).join("") + `amix=inputs=${units.length}:normalize=0,apad=whole_dur=${dur}[m]`;
   await must("ffmpeg", ["-y", "-loglevel", "error", ...ins, "-filter_complex", fc, "-map", "[m]", "-t", String(dur), "-ar", "48000", path.join(out, "voice.wav")]);
 
+  // 배경음·효과음: 레퍼런스 소리를 재서 비슷하게 고른다. 작업에 sound.off 가 있으면 넣지 않고, sound.bgm 을 정해 두었으면 그 곡을 쓴다.
+  let audioFile = path.join(out, "voice.wav");
+  if (!P.sound?.off) { try {
+    const refAudio = await measureRefs(dir, log), S = pickSound(P, refAudio);
+    if (P.sound?.bgm) S.bgm = P.sound.bgm == "none" ? null : P.sound.bgm;
+    if (P.sound?.sfx === false) S.sfx = {};
+    const mx = await mixSound(out, dur, scenes, S, log); audioFile = mx.file;
+    P.soundUsed = { ...S, refAudio, events: mx.events, used: mx.used };
+    { const lib = await import("./assets.mjs"); for (const id of mx.used) { const a = lib.list().find(x => x.id == id); if (a) try { lib.add(path.join(lib.ASSETS, a.file), { project: P.id }); } catch {} } }
+    for (const w of S.why) log(w);
+  } catch (e) { log("배경음·효과음 실패 → 목소리만: " + String(e.message || e).slice(-160)); } }
+
   // 넣은 사진·영상 준비
   // 한 번 쓴 자료는 보관함에 남긴다(출처·라이선스는 이미 적혀 있으면 그대로)
   { const lib = await import("./assets.mjs"); for (const p of P.plan) if (p.media?.file) { const f = path.join(dir, "src", path.basename(p.media.file));
@@ -168,7 +181,7 @@ export async function produce(dir, profile, log) {
   // 3) 합치기 + 음량 -14 LUFS
   log("영상으로 합치는 중…");
   const mp4name = `result_${Date.now().toString(36)}.mp4`, mp4 = path.join(out, mp4name);
-  await must("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(fdir, "f%05d.jpg"), "-i", path.join(out, "voice.wav"),
+  await must("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(fdir, "f%05d.jpg"), "-i", audioFile,
     "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", mp4], { timeout: 600000 });
   rmSync(fdir, { recursive: true, force: true }); rmSync(path.join(out, "_media"), { recursive: true, force: true });
   const cuts = scenes.map(s => s.start);

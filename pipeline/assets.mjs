@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 
 export const ASSETS = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "assets");
 const IDX = path.join(ASSETS, "index.json");
-export const KINDS = ["photo", "video", "icon", "logo", "shape"];
+export const KINDS = ["photo", "video", "icon", "logo", "shape", "music", "sfx"];
 // 상업적 이용이 되는 것으로 확인한 출처만 '확인됨'으로 본다
-export const OK_LICENSES = ["Unsplash", "Pexels", "Pixabay", "CC0", "Apache-2.0", "MIT", "ISC", "자체 제작", "자사 자료", "공식 브랜드 자료"];
+export const OK_LICENSES = ["Unsplash", "Pexels", "Pixabay", "Mixkit", "CC0", "Apache-2.0", "MIT", "ISC", "자체 제작", "자사 자료", "공식 브랜드 자료"];
 
 export const list = () => existsSync(IDX) ? JSON.parse(readFileSync(IDX, "utf8")) : [];
 const save = a => { mkdirSync(ASSETS, { recursive: true }); writeFileSync(IDX, JSON.stringify(a, null, 1)); };

@@ -60,6 +60,7 @@ const api = {
     if (Array.isArray(b.covers)) { p.covers = b.covers.map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "", ...(c.from ? { from: String(c.from) } : {}), ...(c.logo ? { logo: String(c.logo) } : {}) }));
       p.cover = p.covers[Number.isInteger(b.cover) ? b.cover : 0] || p.cover; p.coverFiles = []; }
     if (typeof b.coverBg == "string") p.coverBg = b.coverBg;
+    if (b.sound && typeof b.sound == "object") p.sound = { ...(b.sound.off ? { off: true } : {}), ...(typeof b.sound.bgm == "string" && b.sound.bgm ? { bgm: b.sound.bgm } : {}), ...(b.sound.sfx === false ? { sfx: false } : {}) };
     if (b.format == "dialog" || b.format == "solo") p.format = b.format;
     if (typeof b.voice == "string") p.voice = b.voice || undefined; if (b.speed !== undefined) p.speed = b.speed ? Math.min(1.4, Math.max(0.8, +b.speed)) : undefined;
     for (const k of ["title", "caption", "pinned"]) if (typeof b[k] == "string") p[k] = b[k];
@@ -95,8 +96,15 @@ const api = {
     if (Array.isArray(b.lines)) b.lines.forEach((l, i) => { if (p.plan[i] && l) { p.plan[i].line = l; p.pairs[i][3][1] = l; } });
     p.state = "rendering"; save(p);
     let mod; try { mod = await import("./pipeline/produce.mjs"); } catch (e) { p.state = "planned"; save(p); throw new Error("영상 제작 기능을 불러오지 못했어요: " + e.message); }
-    startJob(p.id, "render", async log => { const pr = profiles().find(x => x.id == p.profile); await mod.produce(pdir(p.id), pr, log);
+    startJob(p.id, "render", async log => { const pr = profiles().find(x => x.id == p.profile);
+      // 사용자가 대본을 고쳤으면: 고친 내용을 learn/ 에 남기고, 고친 문장에 맞게 화면을 다시 짠 뒤 제작한다
+      { const an = await import("./pipeline/analyze.mjs"); try { if (an.learnEdits(pdir(p.id))) log("고친 대본을 대본 방향 자료에 남김"); } catch {}
+        const q0 = load(p.id), cur = (q0.plan || []).map(x => String(x.line).replace(/<[^>]+>/g, "")).join("\n");
+        if (q0.stagedFor != null && q0.stagedFor != cur) { try { await an.restage(pdir(p.id), pr, log); } catch (e) { log("화면 다시 짜기 실패(그대로 제작): " + String(e.message || e).slice(-120)); } } }
+      await mod.produce(pdir(p.id), pr, log);
       const q = load(p.id); if (q.covers?.length) { const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); } }); return { ok: true }; },
+  "POST /api/restage": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
+    startJob(p.id, "restage", async log => { const pr = profiles().find(x => x.id == p.profile); const m = await import("./pipeline/analyze.mjs"); m.learnEdits(pdir(p.id)); await m.restage(pdir(p.id), pr, log); }); return { ok: true }; },
   "POST /api/covers": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
     startJob(p.id, "covers", async log => { const pr = profiles().find(x => x.id == p.profile); const m = await import("./pipeline/analyze.mjs"); await m.covers(pdir(p.id), pr, log);
       const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); }); return { ok: true }; },

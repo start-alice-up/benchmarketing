@@ -125,7 +125,8 @@
    "④ 받는 법",
    "뮤즈 초대 코드 · 2인 대화",
    "뮤즈 초대 코드 10억 토큰",
-   "① 훅 — 숫자 약속 + 빈 목록"
+   "① 훅 — 숫자 약속 + 빈 목록",
+   "① 출시 소식"
   ],
   "source": "https://unsplash.com/photos/a-person-holding-a-phone-pchdAMl695s",
   "license": "Unsplash",
@@ -150,7 +151,8 @@
    "⑤ 놓치기 쉬운 것",
    "뮤즈 초대 코드 · 2인 대화",
    "뮤즈 초대 코드 10억 토큰",
-   "⑤ 주의할 점"
+   "⑤ 주의할 점",
+   "③ 집중 요청"
   ],
   "source": "https://unsplash.com/photos/person-using-phone-XwbzsOOC0Ws",
   "license": "Unsplash",
@@ -177,7 +179,8 @@
    "⑥ 코드 공유",
    "뮤즈 초대 코드 · 2인 대화",
    "뮤즈 초대 코드 10억 토큰",
-   "④ 어떻게 하는지 (목록 02·03)"
+   "④ 어떻게 하는지 (목록 02·03)",
+   "⑤ 지급 결과"
   ],
   "source": "https://unsplash.com/photos/a-woman-holding-a-cell-phone-in-her-hands-pK3ozoRgQGc",
   "license": "Unsplash",
@@ -233,7 +236,8 @@
    "아이콘",
    "settings",
    "뮤즈 초대 코드 10억 토큰",
-   "④ 어떻게 하는지 (목록 02·03)"
+   "④ 어떻게 하는지 (목록 02·03)",
+   "④ 입력 위치"
   ],
   "source": "https://tabler.io/icons",
   "license": "MIT",
@@ -325,7 +329,8 @@
    "② 무슨 일인지",
    "뮤즈 초대 코드 · 2인 대화",
    "뮤즈 초대 코드 10억 토큰",
-   "① 훅 — 숫자 약속 + 빈 목록"
+   "① 훅 — 숫자 약속 + 빈 목록",
+   "② 혜택 예고"
   ],
   "source": "https://muse.ai",
   "license": "공식 브랜드 자료",
@@ -351,7 +356,8 @@
    "⑦ 팔로우 + 광고",
    "뮤즈 초대 코드 · 2인 대화",
    "뮤즈 초대 코드 10억 토큰",
-   "⑥ 마무리 — 고정댓글·팔로우·광고"
+   "⑥ 마무리 — 고정댓글·팔로우·광고",
+   "⑥ 마무리 안내"
   ],
   "source": "자사 프로젝트 CodaiAdmin",
   "license": "자사 자료",
@@ -362,5 +368,244 @@
    "pmxdlg001",
    "pmxsekbeu"
   ]
+ },
+ {
+  "id": "3bbcbd5fdb",
+  "file": "music/3bbcbd5fdb_music_happy_times.mp3",
+  "kind": "music",
+  "tags": [
+   "음악",
+   "경쾌",
+   "인디팝",
+   "title:Happy Times",
+   "bpm:117",
+   "bright:2271"
+  ],
+  "source": "https://mixkit.co/free-stock-music/pop/",
+  "license": "Mixkit",
+  "author": "Alejandro Magaña",
+  "added": "2026-12-18",
+  "used": []
+ },
+ {
+  "id": "9c6a09ff69",
+  "file": "music/9c6a09ff69_music_its_a_cool_thing.mp3",
+  "kind": "music",
+  "tags": [
+   "음악",
+   "경쾌",
+   "title:It's A Cool Thing",
+   "bpm:117",
+   "bright:2368"
+  ],
+  "source": "https://mixkit.co/free-stock-music/pop/",
+  "license": "Mixkit",
+  "author": "Michael Ramir C.",
+  "added": "2026-12-18",
+  "used": []
+ },
+ {
+  "id": "4bdb98db8f",
+  "file": "music/4bdb98db8f_music_one_more_dance.mp3",
+  "kind": "music",
+  "tags": [
+   "음악",
+   "댄스팝",
+   "title:One More Dance",
+   "bpm:108",
+   "bright:1413"
+  ],
+  "source": "https://mixkit.co/free-stock-music/pop/",
+  "license": "Mixkit",
+  "author": "Arulo",
+  "added": "2026-12-18",
+  "used": []
+ },
+ {
+  "id": "65a9b12d03",
+  "file": "music/65a9b12d03_music_take_this_higher.mp3",
+  "kind": "music",
+  "tags": [
+   "음악",
+   "EDM",
+   "빠름",
+   "title:Take this Higher",
+   "bpm:123",
+   "bright:3113"
+  ],
+  "source": "https://mixkit.co/free-stock-music/pop/",
+  "license": "Mixkit",
+  "author": "Michael Ramir C.",
+  "added": "2026-12-18",
+  "used": []
+ },
+ {
+  "id": "fb44c850cc",
+  "file": "music/fb44c850cc_music_turn_this_up.mp3",
+  "kind": "music",
+  "tags": [
+   "음악",
+   "인디팝",
+   "title:Turn This Up a Little Louder",
+   "bpm:117",
+   "bright:2027"
+  ],
+  "source": "https://mixkit.co/free-stock-music/pop/",
+  "license": "Mixkit",
+  "author": "Michael Ramir C.",
+  "added": "2026-12-18",
+  "used": [
+   "pmxsekbeu"
+  ]
+ },
+ {
+  "id": "cafdf0ef18",
+  "file": "music/cafdf0ef18_music_follow_me_home.mp3",
+  "kind": "music",
+  "tags": [
+   "음악",
+   "느림",
+   "title:Follow Me Home",
+   "bpm:66",
+   "bright:1057"
+  ],
+  "source": "https://mixkit.co/free-stock-music/pop/",
+  "license": "Mixkit",
+  "author": "Arulo",
+  "added": "2026-12-18",
+  "used": []
+ },
+ {
+  "id": "041731a6fd",
+  "file": "sfx/041731a6fd_sfx_whoosh_fast.mp3",
+  "kind": "sfx",
+  "tags": [
+   "효과음",
+   "전환",
+   "whoosh",
+   "role:transition"
+  ],
+  "source": "https://mixkit.co/free-sound-effects/whoosh/",
+  "license": "Mixkit",
+  "author": "Mixkit",
+  "added": "2026-12-18",
+  "used": [
+   "pmxsekbeu"
+  ]
+ },
+ {
+  "id": "0224fceee8",
+  "file": "sfx/0224fceee8_sfx_whoosh_air.mp3",
+  "kind": "sfx",
+  "tags": [
+   "효과음",
+   "전환",
+   "whoosh",
+   "role:transition2"
+  ],
+  "source": "https://mixkit.co/free-sound-effects/whoosh/",
+  "license": "Mixkit",
+  "author": "Mixkit",
+  "added": "2026-12-18",
+  "used": []
+ },
+ {
+  "id": "dbcd9bc53a",
+  "file": "sfx/dbcd9bc53a_sfx_pop_light.mp3",
+  "kind": "sfx",
+  "tags": [
+   "효과음",
+   "팝",
+   "글자 등장",
+   "role:pop"
+  ],
+  "source": "https://mixkit.co/free-sound-effects/pop/",
+  "license": "Mixkit",
+  "author": "Mixkit",
+  "added": "2026-12-18",
+  "used": [
+   "pmxsekbeu"
+  ]
+ },
+ {
+  "id": "b6de595782",
+  "file": "sfx/b6de595782_sfx_pop_dry.mp3",
+  "kind": "sfx",
+  "tags": [
+   "효과음",
+   "팝",
+   "role:pop2"
+  ],
+  "source": "https://mixkit.co/free-sound-effects/pop/",
+  "license": "Mixkit",
+  "author": "Mixkit",
+  "added": "2026-12-18",
+  "used": []
+ },
+ {
+  "id": "1d23c0c004",
+  "file": "sfx/1d23c0c004_sfx_click_tone.mp3",
+  "kind": "sfx",
+  "tags": [
+   "효과음",
+   "클릭",
+   "목록",
+   "role:tick"
+  ],
+  "source": "https://mixkit.co/free-sound-effects/click/",
+  "license": "Mixkit",
+  "author": "Mixkit",
+  "added": "2026-12-18",
+  "used": [
+   "pmxsekbeu"
+  ]
+ },
+ {
+  "id": "84c6e331f0",
+  "file": "sfx/84c6e331f0_sfx_click_select.mp3",
+  "kind": "sfx",
+  "tags": [
+   "효과음",
+   "클릭",
+   "role:tick2"
+  ],
+  "source": "https://mixkit.co/free-sound-effects/click/",
+  "license": "Mixkit",
+  "author": "Mixkit",
+  "added": "2026-12-18",
+  "used": []
+ },
+ {
+  "id": "fc88dd9154",
+  "file": "sfx/fc88dd9154_sfx_ding_confirm.mp3",
+  "kind": "sfx",
+  "tags": [
+   "효과음",
+   "알림",
+   "숫자",
+   "role:ding"
+  ],
+  "source": "https://mixkit.co/free-sound-effects/notification/",
+  "license": "Mixkit",
+  "author": "Mixkit",
+  "added": "2026-12-18",
+  "used": [
+   "pmxsekbeu"
+  ]
+ },
+ {
+  "id": "cf34b41404",
+  "file": "sfx/cf34b41404_sfx_ding_correct.mp3",
+  "kind": "sfx",
+  "tags": [
+   "효과음",
+   "알림",
+   "role:ding2"
+  ],
+  "source": "https://mixkit.co/free-sound-effects/notification/",
+  "license": "Mixkit",
+  "author": "Mixkit",
+  "added": "2026-12-18",
+  "used": []
  }
 ]
