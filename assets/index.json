@@ -123,7 +123,9 @@
    "뮤즈 초대 코드 · 토큰 10억 개",
    "① 숫자 훅",
    "④ 받는 법",
-   "뮤즈 초대 코드 · 2인 대화"
+   "뮤즈 초대 코드 · 2인 대화",
+   "뮤즈 초대 코드 10억 토큰",
+   "① 훅 — 숫자 약속 + 빈 목록"
   ],
   "source": "https://unsplash.com/photos/a-person-holding-a-phone-pchdAMl695s",
   "license": "Unsplash",
@@ -131,7 +133,8 @@
   "added": "2026-12-17",
   "used": [
    "pmxrz270b",
-   "pmxdlg001"
+   "pmxdlg001",
+   "pmxsekbeu"
   ]
  },
  {
@@ -145,7 +148,9 @@
    "뮤즈 초대 코드 · 토큰 10억 개",
    "⑥ 코드 공유",
    "⑤ 놓치기 쉬운 것",
-   "뮤즈 초대 코드 · 2인 대화"
+   "뮤즈 초대 코드 · 2인 대화",
+   "뮤즈 초대 코드 10억 토큰",
+   "⑤ 주의할 점"
   ],
   "source": "https://unsplash.com/photos/person-using-phone-XwbzsOOC0Ws",
   "license": "Unsplash",
@@ -153,7 +158,8 @@
   "added": "2026-12-17",
   "used": [
    "pmxrz270b",
-   "pmxdlg001"
+   "pmxdlg001",
+   "pmxsekbeu"
   ]
  },
  {
@@ -169,7 +175,9 @@
    "⑤ 놓치기 쉬운 것",
    "③ 얼마나 큰지",
    "⑥ 코드 공유",
-   "뮤즈 초대 코드 · 2인 대화"
+   "뮤즈 초대 코드 · 2인 대화",
+   "뮤즈 초대 코드 10억 토큰",
+   "④ 어떻게 하는지 (목록 02·03)"
   ],
   "source": "https://unsplash.com/photos/a-woman-holding-a-cell-phone-in-her-hands-pK3ozoRgQGc",
   "license": "Unsplash",
@@ -177,7 +185,8 @@
   "added": "2026-12-17",
   "used": [
    "pmxrz270b",
-   "pmxdlg001"
+   "pmxdlg001",
+   "pmxsekbeu"
   ]
  },
  {
@@ -193,7 +202,8 @@
   "author": "",
   "added": "2026-12-17",
   "used": [
-   "pmxrz270b"
+   "pmxrz270b",
+   "pmxsekbeu"
   ]
  },
  {
@@ -202,14 +212,17 @@
   "kind": "icon",
   "tags": [
    "아이콘",
-   "clock"
+   "clock",
+   "뮤즈 초대 코드 10억 토큰",
+   "③ 조건 확인 (목록 01)"
   ],
   "source": "https://tabler.io/icons",
   "license": "MIT",
   "author": "",
   "added": "2026-12-17",
   "used": [
-   "pmxrz270b"
+   "pmxrz270b",
+   "pmxsekbeu"
   ]
  },
  {
@@ -218,14 +231,17 @@
   "kind": "icon",
   "tags": [
    "아이콘",
-   "settings"
+   "settings",
+   "뮤즈 초대 코드 10억 토큰",
+   "④ 어떻게 하는지 (목록 02·03)"
   ],
   "source": "https://tabler.io/icons",
   "license": "MIT",
   "author": "",
   "added": "2026-12-17",
   "used": [
-   "pmxrz270b"
+   "pmxrz270b",
+   "pmxsekbeu"
   ]
  },
  {
@@ -234,14 +250,17 @@
   "kind": "icon",
   "tags": [
    "아이콘",
-   "alert-triangle"
+   "alert-triangle",
+   "뮤즈 초대 코드 10억 토큰",
+   "⑤ 주의할 점"
   ],
   "source": "https://tabler.io/icons",
   "license": "MIT",
   "author": "",
   "added": "2026-12-17",
   "used": [
-   "pmxrz270b"
+   "pmxrz270b",
+   "pmxsekbeu"
   ]
  },
  {
@@ -256,7 +275,9 @@
   "license": "MIT",
   "author": "",
   "added": "2026-12-17",
-  "used": []
+  "used": [
+   "pmxsekbeu"
+  ]
  },
  {
   "id": "2e37467ae3",
@@ -278,13 +299,17 @@
   "kind": "icon",
   "tags": [
    "아이콘",
-   "coin"
+   "coin",
+   "뮤즈 초대 코드 10억 토큰",
+   "② 나에게 뭐가 좋은지"
   ],
   "source": "https://tabler.io/icons",
   "license": "MIT",
   "author": "",
   "added": "2026-12-17",
-  "used": []
+  "used": [
+   "pmxsekbeu"
+  ]
  },
  {
   "id": "aa4653ce1f",
@@ -298,7 +323,9 @@
    "로고",
    "뮤즈 초대 코드 · 토큰 10억 개",
    "② 무슨 일인지",
-   "뮤즈 초대 코드 · 2인 대화"
+   "뮤즈 초대 코드 · 2인 대화",
+   "뮤즈 초대 코드 10억 토큰",
+   "① 훅 — 숫자 약속 + 빈 목록"
   ],
   "source": "https://muse.ai",
   "license": "공식 브랜드 자료",
@@ -306,7 +333,8 @@
   "added": "2026-12-17",
   "used": [
    "pmxrz270b",
-   "pmxdlg001"
+   "pmxdlg001",
+   "pmxsekbeu"
   ]
  },
  {
@@ -321,7 +349,9 @@
    "흰색",
    "뮤즈 초대 코드 · 토큰 10억 개",
    "⑦ 팔로우 + 광고",
-   "뮤즈 초대 코드 · 2인 대화"
+   "뮤즈 초대 코드 · 2인 대화",
+   "뮤즈 초대 코드 10억 토큰",
+   "⑥ 마무리 — 고정댓글·팔로우·광고"
   ],
   "source": "자사 프로젝트 CodaiAdmin",
   "license": "자사 자료",
@@ -329,7 +359,8 @@
   "added": "2026-12-17",
   "used": [
    "pmxrz270b",
-   "pmxdlg001"
+   "pmxdlg001",
+   "pmxsekbeu"
   ]
  }
 ]

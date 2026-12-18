@@ -11,7 +11,9 @@ const { chromium } = createRequire(import.meta.url)("playwright-core");
 // 표지 배경: 고른 파일 → 없으면 대본에서 처음 쓰인 배경 사진
 export function coverBg(P, dir) {
   const name = P.coverBg || (P.plan || []).map(p => p.media).find(m => m?.file && m.place == "bg" && /\.(jpe?g|png|webp)$/i.test(m.file))?.file;
-  if (!name || name == "none") return null;
+  if (name == "none") return null;
+  // 대본에 배경 사진이 없어도 넣은 사진이 있으면 표지에는 쓴다(글자만 있는 표지는 피드에서 묻힌다)
+  if (!name) { const ph = (P.sources || []).find(f => /\.(jpe?g|png|webp)$/i.test(f)); if (!ph) return null; const pf = path.join(dir, "src", ph); return existsSync(pf) ? { type: "image", url: pathToFileURL(pf).href, place: "bg", motion: "none" } : null; }
   const f = path.join(dir, "src", path.basename(name));
   return existsSync(f) ? { type: "image", url: pathToFileURL(f).href, place: "bg", motion: "none" } : null;
 }

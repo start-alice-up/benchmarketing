@@ -121,7 +121,7 @@ export async function produce(dir, profile, log) {
   const tim = readJ(path.join(out, "tts", "timings.json"), []);
   // 문장 앞 쉼: 엔진이 gaps.json 을 냈으면 그 값을 쓴다. 화자가 바뀌는 자리는 앞말이 끊기지 않게 최소 0.2초
   const G = made ? readJ(path.join(out, "tts", "gaps.json"), null) : null;
-  const gapBefore = u => { if (u >= units.length) return TURN_GAP; const turn = units[u].role != units[u - 1]?.role || units[u].speaker != units[u - 1]?.speaker; return Math.max(G?.[u] ?? TURN_GAP, turn ? 0.2 : 0); };
+  const gapBefore = u => { if (u >= units.length) return TURN_GAP; const who = x => (dialog ? x?.role || "analyst" : "") + "|" + (x?.speaker || ""), turn = who(units[u]) != who(units[u - 1]); return Math.max(G?.[u] ?? TURN_GAP, turn ? 0.2 : 0); };
   let t = 0.25; const scenes = [];
   for (let i = 0; i < lines.length; i++) {
     const start = +(i ? t - GAP / 2 : 0).toFixed(2), t0 = t, words = [], turns = [];

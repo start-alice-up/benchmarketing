@@ -60,6 +60,7 @@ ${P.format == "dialog" ? `- 형식은 2인 대화입니다(화면에 캐릭터�
 - (캐릭터를 쓸 때만) cast 2~3명: 이 소재에 실제로 나오는 기관·회사·인물·시청자 입장을 세웁니다. 누구인지 한눈에 알 수 있게 특징을 살립니다 — shape(blob|box|chip|building|coin|person: 기관은 building, 반도체·테크 회사는 chip, 사람은 person), color(그 대상을 떠올리게 하는 색 #hex), badge(가슴 이름표, 8자 이내), 사람이면 hair(short|side|long|bun|bald)·glasses·jacket(#hex), 그 밖에 hat(cap|hardhat|crown|judge)·tie·antenna, voice(male|female). 실제 로고는 그리지 않고 색과 이름표로만 나타냅니다. 실존 인물은 사실적인 얼굴이 아니라 옷·머리·안경 같은 알려진 특징만 단순하게 씁니다.
 - 한 줄(line)에 문장이 둘 이상이고 말하는 캐릭터가 바뀌면 turns에 문장 순서대로 [{"speaker":"a","expr":"angry"},{"speaker":"b","expr":"worried"}]를 적습니다. 묻는 말과 답하는 말은 반드시 다른 캐릭터가 말합니다. 캐릭터마다 말투(반말/존댓말)를 끝까지 같게 유지합니다. cast에는 style(말투: normal|bright|calm|cute|heavy)도 정합니다.
 - 대화 형식이면 문장마다 speaker(cast의 키)와 expr(말하는 캐릭터의 표정: neutral|angry|worried|happy|surprised|smug), react(듣는 캐릭터들의 표정)를 붙입니다. 해설 형식이면 speaker는 null.
+- 화면이 글자와 아이콘만으로 비어 보이면 안 됩니다. 파일 목록에 사진이 있으면 훅을 포함해 전체 문장의 절반 안팎에 배경 사진(bg)을 깔고, 아이콘·로고(logo)는 나머지 문장에만 씁니다. 같은 사진을 연달아 쓰지 않습니다. list·date 장면의 items는 빈칸 없이 화면에 보일 글을 채웁니다. 확인하지 못한 값(○○)은 화면 글(data)에 넣지 않습니다.
 - media: 위 파일 목록에 어울리는 것이 있을 때만 {"file":"파일 이름","place":"bg(배경 사진)|card(화면 캡처를 카드로)|logo(로고·아이콘을 박스 없이)|full(화면 전체)","motion":"zoomin|zoomout|panleft|panright|panup|none"}, 없으면 null. 목록에 없는 파일은 쓰지 않습니다.
 - 후킹 진단(hook): 레퍼런스의 표지(첫 화면)·표지 문구·첫 문장·캡션 첫 줄이 스크롤을 멈추게 하는지 평가합니다. {"ref":"레퍼런스 표지·첫 2초가 실제로 한 것","weak":"후킹에서 약한 점","fix":"우리가 다르게 할 점"}.
 - 표지 문구 후보(covers) 4개: 표지는 후킹의 전부입니다. 정밀 분석의 표지 공식·첫 화면 제목·훅 카피 유형·표지에서 뺄 것(약점)을 **빠짐없이** 반영합니다.
