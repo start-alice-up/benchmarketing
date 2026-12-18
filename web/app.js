@@ -7,14 +7,14 @@ const rich = s => esc(s).replace(/&lt;(\/?mark|br\s*\/?|\/span)&gt;/g, "<$1>").r
 const ms = (n, c = "") => `<span translate="no" class="notranslate ms ${c}">${n}</span>`;
 let P = null, RUNS = [], CUR = null, PROFILES = [], POLL = null, ROUTE = "home", HOME_F = "", FB_F = "", PF_CUR = null;
 
-$("logo").innerHTML = BRAND.logo; $("bname").textContent = BRAND.name; document.title = BRAND.name;
+$("llogo").innerHTML = BRAND.logo; $("lname").textContent = BRAND.name; $("logo").innerHTML = BRAND.logo; $("bname").textContent = BRAND.name; document.title = BRAND.name;
 
 function toast(m, t = 2600) { const e = $("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove("on"), t); }
 async function api(path, body) {
   // 대본을 보내는 요청에는 이 화면이 불러온 대본의 판 번호를 같이 보낸다(옛 화면이 새 대본을 덮어쓰지 않게)
   if (body && typeof P != "undefined" && P && body.id == P.id && (body.lines || body.finalLines || body.staging) && P.rev) body = { ...body, rev: P.rev };
   const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const j = await r.json(); if (!r.ok || j.error) { if (/다른 곳에서 바뀌었어요/.test(j.error || "") && P) setTimeout(() => openRun(P.id), 50); throw new Error(j.error || r.statusText); }
+  const j = await r.json(); if (r.status == 401) { showLogin(); throw new Error(j.error); } if (!r.ok || j.error) { if (/다른 곳에서 바뀌었어요/.test(j.error || "") && P) setTimeout(() => openRun(P.id), 50); throw new Error(j.error || r.statusText); }
   if (j.rev && P && body?.id == P.id) P.rev = j.rev; return j;
 }
 function ask({ title, msg = "", input = null, ok = "확인", danger = false }) {
@@ -362,7 +362,17 @@ async function newProfile() { const name = await ask({ title: "프로필 추가"
   const p = { id: "pf" + Date.now().toString(36), name, field: "", tone: "", rules: [], disclaimer: "", theme: { bg: "#0b0d12", ink: "#ffffff", accent: "#ffd60a", alert: "#e5343d", good: "#6ea800" } };
   try { await api("/api/profile", p); PROFILES.push(p); PF_CUR = p.id; drawAdmin(); if (P) render(); } catch (e) { toast(e.message); } }
 
-(async () => { try { PROFILES = (await api("/api/profiles")).profiles; } catch (e) {}
+// 밖에서 들어온 사용자는 초대 코드로 들어온다(이 PC에서는 묻지 않는다)
+let ME = null;
+function showLogin() { $("login").hidden = false; setTimeout(() => $("lcode").focus(), 30); }
+async function doLogin(ev) { ev.preventDefault(); const b = $("lgo"); b.disabled = true;
+  try { const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: $("lcode").value.trim() }) }), j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.error || "들어갈 수 없어요"); location.reload(); }
+  catch (e) { $("lerr").textContent = e.message; b.disabled = false; } return false; }
+async function logout() { closeMenus(); try { await fetch("/api/logout", { method: "POST" }); } catch (e) {} location.reload(); }
+(async () => { try { ME = (await api("/api/me")).user; } catch (e) { return; }
+  document.body.classList.toggle("guest", !ME.admin);
+  try { PROFILES = (await api("/api/profiles")).profiles; } catch (e) {}
   await refresh(); drawAdmin(); let cur = null; try { cur = localStorage.getItem("reel_cur"); } catch (e) {}
   await pick(RUNS.find(r => r.id == cur)?.id || null); route(); })();
 

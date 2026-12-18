@@ -159,6 +159,16 @@ AI 답이 필요한 단계에서 `claude` 명령이 없으면 `work/<id>/ai_requ
 
 - 더보기 → 캡컷 내보내기(`POST /api/capcut`, `pipeline/capcut.mjs`): 이 PC 캡컷의 기존 초안 하나를 틀로 복사해, 완성 영상을 장면마다 잘라 놓은 초안을 만든다. `work/<id>/out/capcut/`에도 남고, 자막은 그 안 `media/subtitles.srt`.
 
+## 여러 사람이 쓰기(이 PC가 제작 서버)
+
+- 구조: 화면(`web/`)은 버셀에, 제작은 이 PC의 서버(`node server.mjs`, 127.0.0.1:4710)가 한다. 버셀이 `/api`·`/work` 등을 이 PC로 넘긴다(`vercel.json`의 rewrites, 버셀 프로젝트의 Root Directory = `reel-maker`). 이 PC는 `node tools/tunnel.mjs`(cloudflared)로 밖에 연다. PC가 꺼지면 제작도 멈춘다.
+- 누구인지: 이 PC에서 직접 부른 요청(전달 헤더 없음 + 127.0.0.1 + Host가 localhost)은 주인이다. 터널·버셀을 거친 요청은 초대 코드로 로그인해야 한다. 코드는 `node tools/user.mjs add <이름>`(`users.json`, 커밋 안 함).
+- 분리: 작업마다 `owner`가 있고(없으면 주인 것), 사용자는 자기 작업·파일만 보고 고친다. 프로필은 공용(`profiles/`) + 자기 것(`work/_users/<id>/profiles/`).
+- 밖에서 온 사용자에게 막은 것: 캡컷, 음성 버리기, 화면 틀 직접 지정, `learn/` 기록(대본 방향은 주인이 고친 것만 배운다), https 공개 주소가 아닌 링크, 300MB 넘는 파일·허용 밖 확장자, 작업 40개·프로필 20개 초과, 동시에 두 건 이상 돌리기.
+- 대기열: 영상 제작은 한 번에 한 편, 분석·기획·표지는 한 번에 두 건. 나머지는 `job.json` 기록에 "순서를 기다리는 중"으로 남고 차례가 오면 시작한다.
+- AI 호출(`pipeline/ai.mjs`): 파일 읽기 도구 하나만, 작업 폴더 밖은 못 읽는다(`pipeline/ai_settings.json`). 이 설정을 풀지 않는다 — 사용자가 넣은 메모·주소 내용이 프롬프트에 들어가기 때문이다. 주인의 요청은 Claude Code 구독 로그인으로, 밖에서 온 사용자의 요청은 `.env`의 `ANTHROPIC_API_KEY`로만 돈다(구독 로그인으로 남의 요청을 처리하는 것은 Anthropic 약관이 허용하지 않는다). 키가 없으면 그 사용자의 분석·기획은 오류로 끝난다.
+- 새 API를 만들 때: 작업은 반드시 `load(id)`로 연다(주인 확인이 거기 있다). 이 PC의 다른 프로그램·폴더를 건드리는 기능은 `adminOnly()`.
+
 ## 고친 뒤
 
 - `pipeline/`이나 `server.mjs`를 고치면 서버를 다시 켠다(모듈이 캐시된다).

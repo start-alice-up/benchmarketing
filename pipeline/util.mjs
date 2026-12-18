@@ -10,9 +10,9 @@ const extra = [
 ].filter(Boolean);
 export const ENV = { ...process.env, PATH: extra.join(path.delimiter) + path.delimiter + (process.env.PATH || process.env.Path || ""), PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" };
 
-export function run(cmd, args, { input, cwd, timeout = 0, shell = false } = {}) {
+export function run(cmd, args, { input, cwd, timeout = 0, shell = false, env = null } = {}) {
   return new Promise((resolve, reject) => {
-    const p = spawn(cmd, args, { env: ENV, cwd, shell, windowsHide: true });
+    const p = spawn(cmd, args, { env: env ? { ...ENV, ...env } : ENV, cwd, shell, windowsHide: true });
     let out = "", err = "", timer;
     if (timeout) timer = setTimeout(() => { p.kill(); reject(new Error(`${cmd} 시간 초과`)); }, timeout);
     p.stdout.on("data", d => (out += d));

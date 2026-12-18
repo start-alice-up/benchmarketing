@@ -14,3 +14,4 @@ tools/gs/
 tools/gsv/
 voice/
 tools/gs_req*.txt
+users.json

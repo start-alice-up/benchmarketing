@@ -30,7 +30,8 @@
     <div class="menu right" id="moreMenu" hidden>
       <button class="mi" onclick="renameRun(CUR)"><span translate="no" class="notranslate ms">edit</span>이름 바꾸기</button>
       <button class="mi" onclick="dupRun(CUR)"><span translate="no" class="notranslate ms">content_copy</span>복제</button>
-      <button class="mi" onclick="getCapcut()"><span translate="no" class="notranslate ms">movie_edit</span>캡컷 내보내기</button>
+      <button class="mi own" onclick="getCapcut()"><span translate="no" class="notranslate ms">movie_edit</span>캡컷 내보내기</button>
+      <button class="mi gst" onclick="logout()"><span translate="no" class="notranslate ms">logout</span>나가기</button>
       <button class="mi red" onclick="delRun(CUR)"><span translate="no" class="notranslate ms">delete</span>삭제</button>
     </div>
   </div>
@@ -62,7 +63,7 @@
   <!-- 소재 -->
   <section class="page" id="p-source">
     <div class="ph"><h1>소재</h1><div class="grow"></div><button class="btn fill" id="planBtn" onclick="startMake()"><span translate="no" class="notranslate ms">auto_awesome</span>기획</button></div>
-    <div class="card" style="margin-bottom:16px"><div class="ch"><h2>에이전트</h2><div class="grow"></div><button class="btn" onclick="copyPrompt()"><span translate="no" class="notranslate ms">content_copy</span>복사</button></div>
+    <div class="card own" style="margin-bottom:16px"><div class="ch"><h2>에이전트</h2><div class="grow"></div><button class="btn" onclick="copyPrompt()"><span translate="no" class="notranslate ms">content_copy</span>복사</button></div>
       <div class="cb">
         <div class="agrow" oninput="saveAgent()">
           <input class="in" id="agTopic" placeholder="주제 · 키워드"><input class="in" id="agAccount" placeholder="https://www.instagram.com/계정/"><input class="in" id="agEgo" placeholder="ego 프로필"><input class="in" id="agCount" placeholder="3" style="max-width:64px" title="레퍼런스 수">
@@ -202,6 +203,8 @@
 </div></div>
 <div id="toast"></div>
 
+<div id="login" hidden><form onsubmit="return doLogin(event)"><div class="lb"><span id="llogo"></span><b id="lname"></b></div>
+  <input class="in" id="lcode" type="password" autocomplete="off" placeholder="초대 코드" oninput="lerr.textContent=''"><div id="lerr"></div><button class="btn fill" id="lgo">들어가기</button></form></div>
 <script src="brand.js"></script>
 <script src="chars.js"></script>
 <script src="app.js"></script>
