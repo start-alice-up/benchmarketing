@@ -1,7 +1,7 @@
 // 릴스 제작기 서버: 화면(web/) + 작업 폴더(work/) + /api
 // 실행: node server.mjs  →  http://localhost:4710
 import http from "node:http";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { OWNER, ctx, me } from "./pipeline/who.mjs";
 import { cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { capcut } from "./pipeline/capcut.mjs";
@@ -17,27 +17,12 @@ mkdirSync(WORK, { recursive: true }); mkdirSync(PROFILES, { recursive: true });
 
 const okId = id => /^[a-z0-9_-]{4,40}$/i.test(id || "") && !id.startsWith("_");
 const pdir = id => { if (!okId(id)) throw new Error("작업 id가 올바르지 않아요"); return path.join(WORK, id); };
-// ── 사용자: 이 PC에서 직접 부른 요청은 주인(owner), 밖(터널·버셀)에서 온 요청은 초대 코드로 들어온 사용자 ──
-// users.json(커밋 안 함): { secret, users:[{id,name,code}] } — `node tools/user.mjs add <이름>` 으로 만든다
+// ── 이 PC에서 직접 부른 요청만 받는다(주인) ──
 
-const USERS_F = path.join(ROOT, "users.json"), usersDB = () => readJ(USERS_F, null) || { secret: "", users: [] };
-const tokenOf = (db, u) => u.id + "." + createHmac("sha256", db.secret).update(u.id + "|" + u.code).digest("hex").slice(0, 40);
+// 밖에서 온 요청(터널·프록시를 거쳤거나 Host가 localhost가 아님)은 받지 않는다. 다른 사람은 저장소를 받아 자기 PC에서 자기 에이전트로 돌린다
 const outside = req => ["cf-connecting-ip", "cf-ray", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded", "x-vercel-id"].some(h => req.headers[h])
   || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress) || !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || "");
-function who(req) {
-  if (!outside(req)) return OWNER;
-  const m = /(?:^|;\s*)rs=([\w.-]+)/.exec(req.headers.cookie || ""); if (!m) return null;
-  const db = usersDB(); if (!db.secret) return null;
-  const u = db.users.find(x => x.id == m[1].split(".")[0]); return u && tokenOf(db, u) == m[1] ? { id: u.id, name: u.name, admin: false } : null;
-}
-const fails = new Map();   // 코드 넣기 시도 제한: 주소마다 10분에 8번
-function login(req, code) {
-  const ip = String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",")[0].trim(), now = Date.now();
-  const f = (fails.get(ip) || []).filter(t => now - t < 600000); if (f.length >= 8) throw new Error("잠시 뒤에 다시 해 주세요");
-  const db = usersDB(), u = db.secret && String(code || "").length >= 8 ? db.users.find(x => x.code === String(code).trim()) : null;
-  if (!u) { f.push(now); fails.set(ip, f); throw new Error("코드가 맞지 않아요"); }
-  return { user: { id: u.id, name: u.name, admin: false }, cookie: `rs=${tokenOf(db, u)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${outside(req) ? "; Secure" : ""}` };
-}
+const who = req => outside(req) ? null : OWNER;
 const mine = p => (p.owner || "owner") == me().id;
 const load = id => { const p = readJ(path.join(pdir(id), "project.json")); if (!p || !(mine(p) || me().admin)) throw new Error("작업을 찾을 수 없어요"); return p; };
 const adminOnly = () => { if (!me().admin) throw new Error("이 PC에서만 쓸 수 있는 기능이에요"); };
@@ -199,10 +184,8 @@ http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"), p = decodeURIComponent(u.pathname);
   const json = (code, v, h = {}) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...h }); res.end(JSON.stringify(v)); };
   try {
-    if (p == "/api/login" && req.method == "POST") { const r = login(req, (await body(req)).code); return json(200, { user: r.user }, { "Set-Cookie": r.cookie }); }
-    if (p == "/api/logout" && req.method == "POST") return json(200, { ok: true }, { "Set-Cookie": "rs=; Path=/; HttpOnly; Max-Age=0" });
     const user = who(req), open = !/^\/(api|work|voice|assets|profiles)\//.test(p);   // 화면 파일(web/)만 로그인 없이
-    if (!user && !open) return json(401, { error: "로그인이 필요해요", login: true });
+    if (!user && !open) return json(403, { error: "이 PC에서만 열 수 있어요" });
     // 화면이 다른 주소에 있으면(같은 사이트가 아니면) 쓰기 요청을 받지 않는다
     if (req.method != "GET" && req.headers.origin && ![req.headers["x-forwarded-host"], req.headers.host].includes(new URL(req.headers.origin).host)) return json(403, { error: "허용되지 않은 요청이에요" });
     return await ctx.run(user || OWNER, async () => {

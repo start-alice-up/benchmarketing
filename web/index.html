@@ -31,7 +31,6 @@
       <button class="mi" onclick="renameRun(CUR)"><span translate="no" class="notranslate ms">edit</span>이름 바꾸기</button>
       <button class="mi" onclick="dupRun(CUR)"><span translate="no" class="notranslate ms">content_copy</span>복제</button>
       <button class="mi own" onclick="getCapcut()"><span translate="no" class="notranslate ms">movie_edit</span>캡컷 내보내기</button>
-      <button class="mi gst" onclick="logout()"><span translate="no" class="notranslate ms">logout</span>나가기</button>
       <button class="mi red" onclick="delRun(CUR)"><span translate="no" class="notranslate ms">delete</span>삭제</button>
     </div>
   </div>
@@ -203,8 +202,6 @@
 </div></div>
 <div id="toast"></div>
 
-<div id="login" hidden><form onsubmit="return doLogin(event)"><div class="lb"><span id="llogo"></span><b id="lname"></b></div>
-  <input class="in" id="lcode" type="password" autocomplete="off" placeholder="초대 코드" oninput="lerr.textContent=''"><div id="lerr"></div><button class="btn fill" id="lgo">들어가기</button></form></div>
 <script src="brand.js"></script>
 <script src="chars.js"></script>
 <script src="app.js"></script>

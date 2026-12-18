@@ -6,16 +6,12 @@
 - 에이전트에게 맡길 때: [AGENTS.md](AGENTS.md) 를 읽게 한다. 소재 화면의 에이전트 카드에서 지시문을 복사해 붙여 넣어도 된다.
 - 결과물 기록: `posts/`
 
-## 여러 사람이 쓸 때 (이 PC가 제작 서버)
+## 다른 사람이 쓸 때
 
-1. `reel-maker/.env` 파일에 아래 한 줄을 직접 넣는다. 없으면 밖에서 들어온 사용자의 분석·기획이 오류로 끝난다. 이 PC에서 직접 쓰는 것은 키 없이 된다(Claude Code 로그인 사용).
+틀만 제공한다. 각자 저장소를 받아 자기 PC에서, 자기 에이전트로 돌린다.
 
-   ```
-   ANTHROPIC_API_KEY=sk-ant-…
-   ```
+1. 저장소를 받고 `reel-maker` 폴더에서 `node server.mjs` → http://localhost:4710
+2. 자기 에이전트(Claude Code 등)에게 [AGENTS.md](AGENTS.md)를 읽게 한다. 기획·분석은 그 PC에 로그인된 `claude` 명령으로 돈다(별도 API 키 없음).
+3. 내 브랜드·말투·색은 `profiles/`, 목소리는 `voices.json`, 이름·로고는 `web/brand.js`에서 바꾼다.
 
-   키는 https://console.anthropic.com 에서 만든다(쓴 만큼 과금). `.env`는 커밋되지 않는다. 키를 채팅·문서·커밋에 붙이지 않는다.
-2. 서버를 켜고(`node server.mjs`) 밖으로 연다: `node tools/tunnel.mjs` — 주소가 `vercel.json`에 적힌다. 임시 주소는 켤 때마다 바뀌므로 바뀌면 커밋·푸시한다.
-3. 버셀: 이 저장소를 연결하고 Root Directory를 `reel-maker`로 지정한다.
-
-자세한 규칙은 [AGENTS.md](AGENTS.md)의 "여러 사람이 쓰기".
+필요한 것: Node 20+, Python 3.11+, ffmpeg, yt-dlp, Microsoft Edge, 그래픽카드(음성 생성; 없으면 느리다).
