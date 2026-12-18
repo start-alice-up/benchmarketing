@@ -69,6 +69,14 @@ html,body{margin:0;background:#000}
 .bl div i{flex:none;font-style:normal;min-width:1.5em}.bl div b{font-weight:800;visibility:hidden}.bl div.on b{visibility:visible}.bl div.cur{color:var(--b1)}
 .be{position:absolute;left:70px;top:1380px;background:#111;color:var(--b1);font-size:58px;font-weight:800;padding:10px 24px;letter-spacing:-1.4px;display:none}.be.on{display:block}
 #stage.cover.board .bk{top:520px;font-size:60px}#stage.cover.board .bt{top:604px;font-size:150px}#stage.cover.board .bi{top:800px}#stage.cover.board .bl{top:960px}#stage.cover.board #scs{display:none}
+/* 고정판 + 사람이 말하는 배경 영상(레퍼런스처럼): 인물은 왼쪽, 번호 목록은 오른쪽 */
+#stage.board.person #bg img{transform:scale(1.3) translate(-11.4%,9%)!important}
+#stage.board.person #dim.on{background:linear-gradient(#0008,#0002 26%,#0000 60%,#0003)}
+#stage.board.person .bl{left:590px;right:30px}#stage.board.person .bi{left:590px}
+#stage.board.person .bl div{letter-spacing:-1.2px;gap:12px;-webkit-text-stroke:8px #111}
+#stage.board.person .be{left:60px}
+/* 인물 표지: 제목이 얼굴을 가리지 않게 위쪽에(프로필 격자의 가운데 3:4 안에는 들어온다) */
+#stage.cover.board.person .bk{top:256px;font-size:54px}#stage.cover.board.person .bt{top:330px;font-size:132px}
 </style></head>
 <body><div id="stage"><div id="bg"><img id="bgi" alt=""></div><div id="dim"></div>
 <div id="scs"></div><div id="board"></div>
@@ -103,7 +111,7 @@ function build(s) {
 // 고정판 만들기: 제목의 <mark>…</mark>는 강조색
 const bmark = s => esc(s).replace(/&lt;mark&gt;/g, "<mark>").replace(/&lt;\/mark&gt;/g, "</mark>");
 function buildBoard(B) { const st = $("stage").style; st.setProperty("--b1", B.colors?.title || "#FFE600"); st.setProperty("--b2", B.colors?.mark || "#E3241B");
-  const n = (B.items || []).length; st.setProperty("--bf", (n > 14 ? 40 : n > 10 ? 48 : n > 8 ? 56 : n > 6 ? 66 : 76) + "px"); st.setProperty("--bg", (n > 14 ? 8 : n > 10 ? 12 : n > 8 ? 16 : n > 6 ? 20 : 26) + "px");
+  const n = (B.items || []).length; if (B.person) { st.setProperty("--bf", (n > 14 ? 32 : n > 10 ? 38 : 44) + "px"); st.setProperty("--bg", (n > 14 ? 10 : n > 10 ? 16 : 22) + "px"); } else st.setProperty("--bf", (n > 14 ? 40 : n > 10 ? 48 : n > 8 ? 56 : n > 6 ? 66 : 76) + "px"); if (!B.person) st.setProperty("--bg", (n > 14 ? 8 : n > 10 ? 12 : n > 8 ? 16 : n > 6 ? 20 : 26) + "px");
   $("board").innerHTML = (B.kicker ? `<div class="bk">${esc(B.kicker)}</div>` : "") + `<div class="bt ot">${bmark(B.title || "")}</div>`
     + `<div class="bi">${(B.icons || []).map(u => `<img${/\/icon_[^/]*$/.test(u) ? ' class="dk"' : ""} src="${esc(u)}" alt="">`).join("")}</div>`
     + `<div class="bl">${(B.items || []).map((x, k) => `<div data-t="${x.t ?? 0}"><i>${String(k + 1).padStart(2, "0")}.</i><b>${esc(x.text)}</b></div>`).join("")}</div>`
@@ -111,13 +119,13 @@ function buildBoard(B) { const st = $("stage").style; st.setProperty("--b1", B.c
   const fit = () => { const t = document.querySelector(".bt"); if (!t) return; t.style.fontSize = ""; let f = parseFloat(getComputedStyle(t).fontSize); while (t.scrollWidth > t.clientWidth && f > 60) { f -= 4; t.style.fontSize = f + "px"; }
     const tb = t.getBoundingClientRect().bottom, bi = document.querySelector(".bi"), bl = document.querySelector(".bl"), has = bi && bi.children.length; if (bi) bi.style.top = (tb + 26) + "px"; if (bl) bl.style.top = (tb + (has ? 180 : 40)) + "px";
     document.querySelectorAll(".bl div").forEach(d => { d.style.fontSize = ""; let g = parseFloat(getComputedStyle(d).fontSize); while (d.scrollWidth > d.clientWidth && g > 30) { g -= 2; d.style.fontSize = g + "px"; } });
-    const be = document.querySelector(".be"); if (be && bl) be.style.top = Math.min(1470, bl.getBoundingClientRect().bottom + 36) + "px"; };
+    const be = document.querySelector(".be"); if (be && bl) be.style.top = (B.person ? 1330 : Math.min(1470, bl.getBoundingClientRect().bottom + 36)) + "px"; };
   requestAnimationFrame(fit); setTimeout(fit, 60); window.fitBoard = fit; }
 const fitCover = () => document.querySelectorAll("#stage.cover .big,#stage.cover .sub").forEach(n => { n.style.fontSize = ""; let f = 158; const max = n.parentElement.clientWidth; while (n.scrollWidth > max && f > 84) { f -= 4; n.style.fontSize = f + "px"; } });
 window.setup = data => { requestAnimationFrame(fitCover); setTimeout(fitCover, 60); D = data; const stage = $("stage"), st = stage.style, th = D.theme || {};
   for (const k of ["bg", "ink", "accent", "alert", "good"]) st.setProperty("--" + k, th[k] || { bg: "#0b0d12", ink: "#fff", accent: "#ffd60a", alert: "#e5343d", good: "#6ea800" }[k]);
   if (th.on) st.setProperty("--on", th.on);
-  stage.classList.toggle("cover", !!D.cover); stage.classList.toggle("board", !!D.board); $("board").innerHTML = ""; if (D.board) buildBoard(D.board);
+  stage.classList.toggle("cover", !!D.cover); stage.classList.toggle("board", !!D.board); stage.classList.toggle("person", !!D.board?.person); $("board").innerHTML = ""; if (D.board) buildBoard(D.board);
   const C = D.chars || {}; stage.classList.toggle("chars", !D.cover && Object.keys(C).length > 0 && D.scenes.some(s => s.speaker));
   stage.classList.toggle("three", Object.keys(C).length > 2);
   // 캐릭터: 내 그림(url)이 있으면 그걸 쓰고, 없으면 특징대로 그린다. 이름표(badge)가 그림 안에 있으면 아래 이름은 생략
@@ -137,11 +145,13 @@ window.seek = async t => { if (!D) return;
   // 배경
   // 고정판: 배경은 가장 최근의 배경 사진을 이어 쓰고(로고 장면에서도 비지 않게), 목록은 말한 만큼 채운다
   let m2 = m, u2 = u; if (D.board && !(m && (m.place == "bg" || m.place == "full"))) { for (let i = cur; i >= 0 && m2 == m; i--) if (D.scenes[i].media?.place == "bg") { m2 = D.scenes[i].media; u2 = t - D.scenes[i].start; } if (m2 == m) { const f = D.scenes.find(s => s.media?.place == "bg"); if (f) { m2 = f.media; u2 = 0; } } }
+  // 사람이 말하는 배경 영상: 영상 내내 한 클립을 이어서(끝나면 처음부터) 깐다
+  if (D.board?.bg && !D.cover) { const b = D.board.bg; m2 = { type: "video", place: "bg", dir: b.dir, n: b.n, fps: b.fps, motion: "none" }; u2 = (Math.floor(t * b.fps) % b.n) / b.fps; }
   if (D.board) { $("stage").classList.toggle("adnow", !D.cover && S.scene == "cta" && !!D.board.adLast && t >= (D.board.adAt ?? S.start)); const rows = [...document.querySelectorAll(".bl div")]; let last = -1; rows.forEach((d, i) => { const on = !D.cover && t >= +d.dataset.t; d.classList.toggle("on", on); if (on) last = i; }); rows.forEach((d, i) => d.classList.toggle("cur", i == last));
     const be = document.querySelector(".be"); if (be) be.classList.toggle("on", !D.cover && t >= +be.dataset.t); }
   const bgi = $("bgi"), bgOn = m2 && (m2.place == "bg" || m2.place == "full") && !($("stage").classList.contains("adnow"));
   bgi.style.display = bgOn ? "block" : "none"; $("dim").className = bgOn ? (m2.place == "full" ? "full" : "on") : "";
-  if (bgOn) { jobs.push(setImg(bgi, frameUrl(m2, u2))); bgi.style.transform = D.board ? "none" : motion(m2.motion, k); }
+  if (bgOn) { jobs.push(setImg(bgi, frameUrl(m2, u2))); bgi.style.transform = D.board ? "" : motion(m2.motion, k); }
   D.scenes.forEach((s, i) => { const el = $("s" + i), on = i == cur; el.style.display = on ? "flex" : "none"; if (!on) return;
     el.style.opacity = D.cover ? 1 : clamp((s.end - t) / 0.18);
     const mi = el.querySelector(".mi"); if (mi) { jobs.push(setImg(mi, frameUrl(m, u))); mi.style.transform = motion(m.motion, k); }

@@ -607,5 +607,20 @@
   "author": "Mixkit",
   "added": "2026-12-18",
   "used": []
+ },
+ {
+  "id": "cc63c9e486",
+  "file": "video/cc63c9e486_talk_woman_floral_8814493.mp4",
+  "kind": "video",
+  "tags": [
+   "사람 말하는 인물 여성 카메라 정면 토킹헤드 talking head woman role:person"
+  ],
+  "source": "https://www.pexels.com/video/woman-talking-and-looking-at-camera-8814493/",
+  "license": "Pexels",
+  "author": "",
+  "added": "2026-12-18",
+  "used": [
+   "pmxsekbeu"
+  ]
  }
 ]

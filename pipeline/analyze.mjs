@@ -191,10 +191,11 @@ ${(P.sources || []).join("\n") || "(없음)"}
   - colors: {"title":"제목 색","mark":"강조 색"} — 레퍼런스 색 그대로(#RRGGBB).
   - icons: 제목 아래에 둘 로고·아이콘 파일(레퍼런스에 있을 때만, 넣은 파일 중 1~2개).
   - items: 말하는 순서대로 화면에 쌓일 줄. [{"line":문장 번호,"key":"그 문장에서 이 줄이 나올 때 말하는 낱말(문장에 있는 그대로)","text":"화면 글(14자 이내, 대본에 있는 사실만)"}]. 레퍼런스가 번호 목록이면 4~10줄, 한 문장에서 여러 줄이 나와도 됩니다. 광고 문장은 넣지 않습니다.
+  - bg: 레퍼런스의 배경이 "사람이 카메라를 보고 말하는 영상"이면, 넣은 파일 중 사람이 말하는 영상(mp4) 파일명 하나. 없으면 빈칸(그러면 사진 배경).
   - endLabel: 레퍼런스가 끝에 댓글·팔로우 안내 라벨을 띄우면 같은 역할의 한 줄(없으면 빈칸).
 - 레퍼런스의 약점(drop)에 적힌 것은 따라 하지 않습니다(글씨가 작다면 키웁니다).
 
-JSON만 답합니다: {"type":"board","kicker":"","title":"","colors":{"title":"#","mark":"#"},"icons":[""],"items":[{"line":1,"key":"","text":""}],"endLabel":"","why":"레퍼런스의 무엇을 옮겼는지 한 줄"}` });
+JSON만 답합니다: {"type":"board","kicker":"","title":"","colors":{"title":"#","mark":"#"},"icons":[""],"items":[{"line":1,"key":"","text":""}],"bg":"","endLabel":"","why":"레퍼런스의 무엇을 옮겼는지 한 줄"}` });
   const Q = readJ(pf); Q.layout = j; Q.layoutFor = Q.plan.map(p => strip(p.line)).join("\n"); Q.coverFiles = []; writeJ(pf, Q);
   log(`화면 틀: ${j.type == "board" ? "고정 제목 + 채워지는 목록" : "장면 카드"} — ${j.why || ""}`);
 }

@@ -103,7 +103,12 @@ export async function produce(dir, profile, log) {
   if (!made && profile?.tts != "edge" && pick?.engine == "qwen1" && existsSync(qwPy) && existsSync(path.join(qd, "ref.wav")) && !units.some(u => u.speaker)) {
     log(`목소리: ${pick.name}`);
     try { rmSync(path.join(out, "tts", "gaps.json"), { force: true }); GAP = 0.3; TURN_GAP = 0.16;   // 그때 영상의 문장 사이 쉼
-      await must(qwPy, [path.join(here, "tts_qwen_v1.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 3000000 }); made = true; }
+      // 대본·목소리·속도가 그대로면 지난번에 만든 음성을 그대로 쓴다(화면만 고쳐 다시 만들 때 10분을 아낀다). 음성 코드는 건드리지 않는다
+      const { createHash } = await import("node:crypto"), { cpSync, readFileSync } = await import("node:fs");
+      const key = createHash("sha1").update(readFileSync(path.join(qd, "ref.wav"))).update(String(P.speed || pick.speed || 1) + "|" + units.map(u => u.text).join("\n")).digest("hex").slice(0, 20), kd = path.join(root, "voice", "cache", "q1_" + key);
+      if (existsSync(path.join(kd, "timings.json"))) { cpSync(kd, path.join(out, "tts"), { recursive: true }); log("지난번 음성 그대로 사용"); }
+      else { await must(qwPy, [path.join(here, "tts_qwen_v1.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 3000000 }); cpSync(path.join(out, "tts"), kd, { recursive: true }); }
+      made = true; }
     catch (e) { log("음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
   }
   // Chatterbox Multilingual V3: engine 이 chatterbox 인 목소리. 후보 2개 중 대본 일치·화자 유사도·높낮이로 고르고, 문장 사이 쉼(gaps.json)은 중점 레퍼런스에서 추정한다
@@ -183,6 +188,11 @@ export async function produce(dir, profile, log) {
   // 2) 장면 캡처
   log(`장면 그리는 중… (${Math.round(dur)}초 · ${scenes.length}장면)`);
   const board = boardData(P, scenes, dir);
+  // 고정판 배경: 사람이 말하는 영상 한 개를 프레임으로 풀어 둔다(레퍼런스가 인물 영상일 때)
+  if (board && P.layout.bg) { const f = path.join(dir, "src", path.basename(P.layout.bg));
+    if (existsSync(f) && /\.(mp4|mov|webm)$/i.test(f)) { log(`배경 영상 준비하는 중… ${P.layout.bg}`); const d = path.join(out, "_media", "board"); mkdirSync(d, { recursive: true });
+      await must("ffmpeg", ["-y", "-loglevel", "error", "-i", f, "-vf", `fps=${FPS},scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920`, "-q:v", "3", path.join(d, "%05d.jpg")], { timeout: 600000 });
+      const { readdirSync } = await import("node:fs"); const n = readdirSync(d).length; if (n) { board.bg = { dir: fileUrl(d), n, fps: FPS }; board.person = true; } } }
   const data = { board, who: profile?.handle || profile?.name || "", disclaimer: profile?.disclaimer || "", theme: profile?.theme, dur, scenes, chars: cast };
   const fdir = path.join(out, "_frames"); mkdirSync(fdir, { recursive: true });
   const browser = await chromium.launch({ channel: "msedge" });
