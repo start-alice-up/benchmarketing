@@ -407,15 +407,17 @@ async function newProfile() { const name = await ask({ title: "프로필 추가"
 
 // 서버는 쓰는 사람 PC에서 돈다. 배포된 주소(버셀)에는 서버가 없으니 시작 지시문만 보여 준다
 const HOSTED = !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-function showStart() { document.body.classList.add("hosted"); $("stRepo").href = BRAND.repo; $("p-start").classList.add("on");
+function showStart() { document.body.classList.add("hosted"); $("stRepo").href = BRAND.repo; $("p-start").classList.add("on"); drawStart(); }
+function drawStart() { const v = id => $(id).value.trim().replace(/\s+/g, " "), ad = v("stAd"), ref = v("stRef");
   $("stPrompt").value = `${BRAND.repo} 저장소를 내 PC에 받아 줘.
 받은 폴더의 AGENTS.md를 읽고 그대로 따라 줘.
 
 1. README.md의 "필요한 것"이 깔려 있는지 확인하고, 없는 것은 나에게 물어보고 설치해 줘.
-2. npm install 을 한 뒤 node tools/setup.mjs 를 돌리고, 내 목소리 녹음을 등록해 줘.
-3. 화면이 처음 열리면 내가 계정 이름, 어떤 계정인지, 끝 광고를 적을게.
-4. 이 주제로 릴스 한 편을 만들어 줘: (주제)
-   참고할 인스타그램 계정: (계정)
+2. npm install 을 한 뒤 node tools/setup.mjs 를 돌려 줘.
+3. 내 목소리 녹음이 있는지 물어봐 줘. 있으면 등록하고, 없으면 기본 목소리로 해 줘.
+4. 계정 이름과 어떤 계정인지 물어봐 줘. ${ad ? `끝 광고는 이걸로 넣어 줘: ${ad}` : "끝 광고는 없어."}
+5. 이 주제로 릴스 한 편을 만들어 줘: ${v("stTopic") || "(주제)"}
+6. ${ref ? `참고할 릴스·계정: ${ref}` : "참고할 릴스는 조회 수가 높은 것으로 직접 찾아서 모아 줘."}
 
 게시는 하지 말고 완성 영상만 보여 줘.`; }
 async function saveFirst() { try { await api("/api/setup", { name: $("fName").value, field: $("fField").value, ad: $("fAd").value }); PROFILES = (await api("/api/profiles")).profiles; PF_CUR = "me"; drawAdmin(); $("first").hidden = true; } catch (e) { toast(e.message); } }

@@ -55,6 +55,9 @@
   <!-- 배포된 화면(이 PC 서버 없음): 시작 지시문만 -->
   <section class="page" id="p-start">
     <div class="ph"><h1>시작</h1><div class="grow"></div><a class="btn" id="stRepo" target="_blank" rel="noopener">GitHub</a></div>
+    <div class="card"><div class="fform stf"><label>주제<input class="in" id="stTopic" maxlength="200" placeholder="김장 쉽게 하는 법" oninput="drawStart()"></label>
+      <label>끝 광고 (선택)<input class="in" id="stAd" maxlength="300" placeholder="○○반찬, 네이버에서 검색" oninput="drawStart()"></label>
+      <label>참고할 릴스·계정 (선택, 비우면 자동 수집)<input class="in" id="stRef" maxlength="1000" placeholder="https://www.instagram.com/…" oninput="drawStart()"></label></div></div>
     <div class="card"><div class="ch"><h2>에이전트 지시문</h2><div class="grow"></div><button class="btn fill" onclick="copyStart()"><span translate="no" class="notranslate ms">content_copy</span>복사</button></div>
       <div style="padding:0 20px 20px"><textarea class="in" id="stPrompt" readonly onclick="this.select()"></textarea></div></div>
   </section>

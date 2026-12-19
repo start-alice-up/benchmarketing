@@ -12,7 +12,7 @@ import { list, ASSETS } from "../pipeline/assets.mjs";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), only = process.argv.includes("--check");
 const quiet = (c, a) => { const r = spawnSync(c, a, { env: ENV, encoding: "utf8", shell: c == "claude" }); return r.status === 0 ? (r.stdout || r.stderr || "").trim() : null; };
 const loud = (c, a) => spawnSync(c, a, { env: ENV, stdio: "inherit" }).status === 0;
-const bad = [], say = (ok, name, how = "") => { console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : how ? " — " + how : ""}`); if (!ok) bad.push(name); return ok; };
+const bad = [], say = (ok, name, how = "", opt = false) => { console.log(`${ok ? "✓" : opt ? "·" : "✗"} ${name}${ok ? "" : how ? " — " + how : ""}`); if (!ok && !opt) bad.push(name); return ok; };
 
 // 1. 프로그램
 say(+process.versions.node.split(".")[0] >= 20, "Node 20 이상", "winget install OpenJS.NodeJS.LTS");
@@ -44,6 +44,6 @@ for (const a of list()) { const f = path.join(ASSETS, a.file); if (existsSync(f)
 
 // 5. 목소리
 const V = JSON.parse(readFileSync(path.join(root, "voices.json"), "utf8")), d = (V.list.find(v => v.id == V.default) || {}), vd = path.join(root, "voice", "voices", d.ref || d.id || "");
-say(existsSync(path.join(vd, "ref.wav")) && existsSync(path.join(vd, "ref.txt")), `기본 목소리(${V.default})`, "node tools/voice.mjs add <녹음 파일> <이름>");
+say(existsSync(path.join(vd, "ref.wav")) && existsSync(path.join(vd, "ref.txt")), "내 목소리(선택, 없으면 기본 음성)", "node tools/voice.mjs add <녹음 파일> <이름>", true);
 
 console.log(bad.length ? `\n남은 것 ${bad.length}개` : "\n준비 끝. node server.mjs"); process.exit(bad.length ? 1 : 0);

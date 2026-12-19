@@ -292,3 +292,5 @@ body.hosted #log,body.hosted .lgb{display:none}
 
 /* 처음 켰을 때 */
 .fform{display:grid;gap:16px;padding:4px 0 20px}.fform label{display:grid;gap:6px;font-size:13px;color:var(--tx2)}.fform .in{width:100%}
+
+#p-start .card+.card{margin-top:16px}.stf{padding:20px}
