@@ -25,6 +25,8 @@ const pdir = id => { if (!okId(id)) throw new Error("작업 id가 올바르지 �
 // 밖에서 온 요청(터널·프록시를 거쳤거나 Host가 localhost가 아님)은 받지 않는다. 다른 사람은 저장소를 받아 자기 PC에서 자기 에이전트로 돌린다
 const outside = req => ["cf-connecting-ip", "cf-ray", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded", "x-vercel-id"].some(h => req.headers[h])
   || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress) || !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || "");
+// 화면이 영상을 보다 말면 파일을 놓아 준다(안 놓으면 작업을 지울 수 없다)
+const pour = (res, st) => { res.on("close", () => st.destroy()); st.on("error", () => res.destroy()); st.pipe(res); };
 const who = req => outside(req) ? null : OWNER;
 const mine = p => (p.owner || "owner") == me().id;
 const load = id => { const p = readJ(path.join(pdir(id), "project.json")); if (!p || !(mine(p) || me().admin)) throw new Error("작업을 찾을 수 없어요"); return p; };
@@ -126,7 +128,8 @@ const api = {
     return J.note(d, { by: human ? "human" : "claude", kind: human ? "ask" : "say", text, ...(b.page ? { page: String(b.page).slice(0, 80) } : {}), ...(b.reply ? { reply: b.reply } : {}) }); },
   "GET /api/me": () => ({ user: me() }),
   "POST /api/rename": b => { const p = load(b.id); p.name = String(b.name).slice(0, 60); save(p); return { ok: true }; },
-  "POST /api/delete": b => { load(b.id); mkdirSync(TRASH, { recursive: true }); renameSync(pdir(b.id), path.join(TRASH, b.id + "_" + Date.now())); return { ok: true }; },
+  "POST /api/delete": async b => { load(b.id); mkdirSync(TRASH, { recursive: true }); if (running.has(b.id)) throw new Error("만드는 중이에요. 끝난 뒤에 지워 주세요");
+    for (let i = 0; ; i++) try { renameSync(pdir(b.id), path.join(TRASH, b.id + "_" + Date.now())); return { ok: true }; } catch (e) { if (i >= 10) throw new Error("영상이 다른 프로그램에서 열려 있어요. 닫고 다시 지워 주세요"); await new Promise(r => setTimeout(r, 300)); } },
   "POST /api/profile": b => { if (!okId(b.id)) throw new Error("프로필 id는 영문·숫자로 적어 주세요"); clip(b, 60000);
     if (me().admin) writeJ(path.join(PROFILES, b.id + ".json"), b);
     else { if (pfIn(udir()).length >= 20 && !existsSync(path.join(udir(), b.id + ".json"))) throw new Error("프로필은 20개까지 만들 수 있어요"); mkdirSync(udir(), { recursive: true }); const { own, ...v } = b; writeJ(path.join(udir(), b.id + ".json"), v); }
@@ -207,8 +210,8 @@ function sendFile(req, res, base, rel) {
   if (!f.startsWith(base) || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404).end("not found"); return; }
   const size = statSync(f).size, type = MIME[path.extname(f).toLowerCase()] || "application/octet-stream", m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");
   if (m) { const s = m[1] ? +m[1] : 0, e = m[2] ? Math.min(+m[2], size - 1) : size - 1;   // 영상 탐색용 부분 전송
-    res.writeHead(206, { "Content-Type": type, "Content-Range": `bytes ${s}-${e}/${size}`, "Accept-Ranges": "bytes", "Content-Length": e - s + 1 }); createReadStream(f, { start: s, end: e }).pipe(res);
-  } else { res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" }); createReadStream(f).pipe(res); }
+    res.writeHead(206, { "Content-Type": type, "Content-Range": `bytes ${s}-${e}/${size}`, "Accept-Ranges": "bytes", "Content-Length": e - s + 1 }); pour(res, createReadStream(f, { start: s, end: e }));
+  } else { res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" }); pour(res, createReadStream(f)); }
 }
 const body = req => new Promise((ok, no) => { let s = ""; req.on("data", d => { s += d; if (s.length > 2e6) req.destroy(); }); req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(new Error("요청 형식 오류")); } }); });
 

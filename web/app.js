@@ -293,6 +293,7 @@ async function renameRun(id) { closeMenus(); const r = RUNS.find(x => x.id == id
   try { await api("/api/rename", { id, name: v }); } catch (e) { return toast(e.message); } await refresh(); if (CUR == id) { P.name = v; drawTop(); } }
 async function delRun(id) { closeMenus(); const r = RUNS.find(x => x.id == id); if (!r) return;
   if (!await ask({ title: "삭제", msg: r.name, ok: "삭제", danger: true })) return;
+  if (CUR == id) document.querySelectorAll("video").forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); });
   try { await api("/api/delete", { id }); } catch (e) { return toast(e.message); } await refresh(); if (CUR == id) { await pick(null); go("home"); } toast("삭제됨"); }
 
 // ── 소재 입력 ──
