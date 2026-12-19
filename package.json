@@ -1,0 +1,7 @@
+{
+  "name": "reel-studio",
+  "private": true,
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "playwright-core": "^1.65.2" }
+}

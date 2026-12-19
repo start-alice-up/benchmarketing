@@ -40,7 +40,7 @@ function route() {
   if (r != "result" && r != "analysis") document.querySelectorAll("video").forEach(v => v.pause());
   $("main").scrollTop = 0;
 }
-addEventListener("hashchange", route);
+addEventListener("hashchange", () => { if (!HOSTED) route(); });
 const landing = p => p.state == "done" ? "result" : (p.plan || []).length || p.state == "planned" ? "plan" : "source";
 
 // ── 장면 썸네일 ──
@@ -362,7 +362,22 @@ async function newProfile() { const name = await ask({ title: "프로필 추가"
   const p = { id: "pf" + Date.now().toString(36), name, field: "", tone: "", rules: [], disclaimer: "", theme: { bg: "#0b0d12", ink: "#ffffff", accent: "#ffd60a", alert: "#e5343d", good: "#6ea800" } };
   try { await api("/api/profile", p); PROFILES.push(p); PF_CUR = p.id; drawAdmin(); if (P) render(); } catch (e) { toast(e.message); } }
 
+// 서버는 쓰는 사람 PC에서 돈다. 배포된 주소(버셀)에는 서버가 없으니 시작 지시문만 보여 준다
+const HOSTED = !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+function showStart() { document.body.classList.add("hosted"); $("stRepo").href = BRAND.repo; $("p-start").classList.add("on");
+  $("stPrompt").value = `${BRAND.repo} 저장소를 내 PC에 받아 줘.
+받은 폴더의 AGENTS.md를 읽고 그대로 따라 줘.
+
+1. README.md의 "필요한 것"이 깔려 있는지 확인하고, 없는 것은 나에게 물어보고 설치해 줘.
+2. npm install 을 한 뒤 node server.mjs 로 켜고 http://localhost:4710 을 열어 줘.
+3. 내 브랜드 프로필을 만들어 줘: (이름 · 분야 · 말투 · 끝에 넣을 광고 한 줄)
+4. 이 주제로 릴스 한 편을 만들어 줘: (주제)
+   참고할 인스타그램 계정: (계정)
+
+게시는 하지 말고 완성 영상만 보여 줘.`; }
+async function copyStart() { try { await navigator.clipboard.writeText($("stPrompt").value); toast("복사됨"); } catch (e) { $("stPrompt").select(); toast("복사 실패 · 직접 복사"); } }
 (async () => {
+  if (HOSTED) return showStart();
   try { PROFILES = (await api("/api/profiles")).profiles; } catch (e) {}
   await refresh(); drawAdmin(); let cur = null; try { cur = localStorage.getItem("reel_cur"); } catch (e) {}
   await pick(RUNS.find(r => r.id == cur)?.id || null); route(); })();

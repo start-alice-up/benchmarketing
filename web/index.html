@@ -51,6 +51,12 @@
 </nav>
 
 <main id="main">
+  <!-- 배포된 화면(이 PC 서버 없음): 시작 지시문만 -->
+  <section class="page" id="p-start">
+    <div class="ph"><h1>시작</h1><div class="grow"></div><a class="btn" id="stRepo" target="_blank" rel="noopener">GitHub</a></div>
+    <div class="card"><div class="ch"><h2>에이전트 지시문</h2><div class="grow"></div><button class="btn fill" onclick="copyStart()"><span translate="no" class="notranslate ms">content_copy</span>복사</button></div>
+      <div style="padding:0 20px 20px"><textarea class="in" id="stPrompt" readonly onclick="this.select()"></textarea></div></div>
+  </section>
   <!-- 홈 -->
   <section class="page" id="p-home">
     <div class="ph"><h1>홈</h1><div class="grow"></div><button class="btn fill" onclick="newProject()"><span translate="no" class="notranslate ms">add</span>새 작업</button></div>
