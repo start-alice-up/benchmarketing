@@ -1,3 +1,18 @@
-/*
-!/web
-!/vercel.json
+# 버셀에는 web/ 만 올린다. "전부 빼고 web만 남기기(/* + !/web)"로 적으면 web 안까지 지워져 404가 된다
+/.claude
+/assets
+/docs
+/learn
+/pipeline
+/posts
+/profiles
+/tools
+/voicepacks
+/server.mjs
+/voices.json
+/package.json
+/package-lock.json
+/requirements.txt
+/*.md
+/*.bat
+/.mcp.json
