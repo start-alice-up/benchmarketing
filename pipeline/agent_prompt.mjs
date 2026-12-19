@@ -1,12 +1,12 @@
 // 소재 화면의 "에이전트 프롬프트": 이 대화 맥락이 없는 어떤 에이전트에게 붙여 넣어도
 // 한 편을 끝까지 만들 수 있게 한 짧은 지시문. 자세한 규칙은 AGENTS.md 한 곳에만 둔다.
-export function agentPrompt(P, origin = "http://localhost:4710") {
+export function agentPrompt(P, origin = "http://localhost:4710", root = "reel-maker") {
   const a = P.agent || {}, v = (x, d) => (x && String(x).trim()) || d;
   const account = v(a.account, "[참고할 인스타그램 계정 주소]"), topic = v(a.topic, "[내 주제·키워드]"), ego = v(a.ego, "[내 ego 프로필 이름]"), n = v(a.count, "3");
   return `인스타그램 릴스 한 편을 만들어 줘. 화면의 빈칸은 사람이 아니라 네가 채운다.
 
-- 저장소 폴더 reel-maker 의 AGENTS.md 를 먼저 읽고 그 순서와 기준대로 한다.
-- 도구: reel (안 보이면 reel-maker 에서 node tools/reel.mjs help)
+- 이 도구 폴더(${root})의 AGENTS.md 를 먼저 읽고 그 순서와 기준대로 한다.
+- 도구: reel (안 보이면 그 폴더에서 node tools/reel.mjs help)
 - 작업 id: ${P.id}. next 부터 부른다. 화면: ${origin}
 - 주제·키워드: ${topic}
 - 참고할 계정: ${account}

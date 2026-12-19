@@ -7,6 +7,7 @@
 - 클로드: 이 폴더에서 Claude Code를 열고 "○○ 주제로 릴스 만들어 줘". `reel` 도구(`.mcp.json`)로 조사 · 입력 · 제작 · 검수를 한다. 처음 한 번 도구 사용 승인을 묻는다.
 - 사람: http://localhost:4710 화면에서 글을 고치고 "기록" 칸에 부탁을 남긴다. 클로드가 고친 내용을 받아 이어서 만든다.
 - 다른 에이전트: [AGENTS.md](AGENTS.md)를 읽게 한다. 같은 도구를 `node tools/reel.mjs help`로 쓴다.
+- 화면만 띄울 때: `node tools/reel.mjs open`
 - 서버만 켤 때: `node server.mjs` (윈도우: `릴스제작기_실행.bat`)
 - 결과물 기록: `posts/`
 - ego 브라우저 프로필 설정: [docs/에고설정.md](docs/에고설정.md)

@@ -351,6 +351,13 @@ function takeNew(j) { drawLog(j); if (j.v == PV || typing() || playing()) return
 setInterval(async () => { if (HOSTED || POLL || !CUR || document.hidden) return; const id = CUR; try { const j = await api("/api/project?id=" + encodeURIComponent(id)); if (POLL || CUR != id || !P) return; takeNew(j);
   if (j.job?.state == "running") { P.state = j.project.state; drawTop(); showJob(j.job); poll(id, true); } } catch (e) { } }, 4000);
 
+// 에이전트가 보여 달라고 한 작업을 따라간다. 사람이 쓰거나 보는 중이면 끝난 뒤에 옮긴다
+let SHOW_N = null; async function follow() { if (HOSTED) return; let j; try { j = await api("/api/ping"); } catch (e) { return; }
+  if (!j.setup && !$("first").hidden && !$("fName").value) { $("first").hidden = true; try { PROFILES = (await api("/api/profiles")).profiles; drawAdmin(); } catch (e) {} }
+  const n = j.show?.n || 0; if (SHOW_N === null) SHOW_N = CUR ? n : 0; if (n <= SHOW_N || typing() || playing()) return; SHOW_N = n;
+  if (j.show.id != CUR) { await refresh(); await openRun(j.show.id); } }
+setInterval(follow, 4000);
+
 // ── 기록 ── 클로드가 한 일 · 사람이 고친 것 · 부탁을 시간 순으로
 let LOG_SIG = "", LOG_SEEN = {}; try { LOG_SEEN = JSON.parse(localStorage.getItem("reel_log") || "{}"); } catch (e) { }
 const logOpen = () => !$("log").hidden, STEP_N = { refan: "레퍼런스 분석", analyze: "기획", restage: "화면 구성", layout: "화면 틀", thumbs: "썸네일", covers: "표지 문구", render: "영상 제작" };
@@ -415,10 +422,11 @@ function drawStart() { const v = id => $(id).value.trim().replace(/\s+/g, " "), 
 
 1. README.md의 "필요한 것"이 깔려 있는지 확인하고, 없는 것은 나에게 물어보고 설치해 줘.
 2. npm install 을 한 뒤 node tools/setup.mjs 를 돌려 줘.
-3. 내 목소리 녹음이 있는지 물어봐 줘. 있으면 등록하고, 없으면 기본 목소리로 해 줘.
-4. 계정 이름과 어떤 계정인지 물어봐 줘. ${ad ? `끝 광고는 이걸로 넣어 줘: ${ad}` : "끝 광고는 없어."}
-5. 이 주제로 릴스 한 편을 만들어 줘: ${v("stTopic") || "(주제)"}
-6. ${ref ? `참고할 릴스·계정: ${ref}` : "참고할 릴스는 조회 수가 높은 것으로 직접 찾아서 모아 줘."}
+3. 서버를 켜고 작업 화면을 먼저 띄워 줘. 네 미리보기 창이 있으면 거기에, 없으면 내 브라우저에. 다 만들 때까지 켜 둬.
+4. 내 목소리 녹음이 있는지 물어봐 줘. 있으면 등록하고, 없으면 기본 목소리로 해 줘.
+5. 계정 이름과 어떤 계정인지 물어봐 줘. ${ad ? `끝 광고는 이걸로 넣어 줘: ${ad}` : "끝 광고는 없어."}
+6. 이 주제로 릴스 한 편을 만들어 줘: ${v("stTopic") || "(주제)"}
+7. ${ref ? `참고할 릴스·계정: ${ref}` : "참고할 릴스는 조회 수가 높은 것으로 직접 찾아서 모아 줘."}
 
 게시는 하지 말고 완성 영상만 보여 줘.`; }
 async function saveFirst() { try { await api("/api/setup", { name: $("fName").value, field: $("fField").value, ad: $("fAd").value }); PROFILES = (await api("/api/profiles")).profiles; PF_CUR = "me"; drawAdmin(); $("first").hidden = true; } catch (e) { toast(e.message); } }
@@ -429,7 +437,8 @@ async function copyStart() { try { await navigator.clipboard.writeText($("stProm
   try { PROFILES = (await api("/api/profiles")).profiles; } catch (e) {}
   try { if ((await api("/api/me")).setup) { $("first").hidden = false; setTimeout(() => $("fName").focus(), 50); } } catch (e) {}
   await refresh(); drawAdmin(); let cur = null; try { cur = localStorage.getItem("reel_cur"); } catch (e) {}
-  await pick(RUNS.find(r => r.id == cur)?.id || null); route(); })();
+  const w = new URLSearchParams(location.search).get("w"); if (w) history.replaceState(null, "", location.pathname + location.hash);
+  if (RUNS.some(r => r.id == w)) await openRun(w); else { await pick(RUNS.find(r => r.id == cur)?.id || null); route(); } follow(); })();
 
 
 // ── 분석: 레퍼런스 정밀 분석 ──

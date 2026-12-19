@@ -85,7 +85,7 @@ const api = {
     .sort((a, b) => b.ts - a.ts).map(p => ({ id: p.id, name: p.name, sub: subOf(p), state: p.state, created: p.created, profile: p.profile, refs: (p.links || []).length,
       dur: Object.values(p.vids || {}).find(v => v.role == "out")?.dur || null, score: p.state == "done" ? p.score || null : null })) }),
   "GET /api/project": q => { const p = load(q.id); const L = J.journal(pdir(q.id)); return { project: { ...p, sub: subOf(p), rev: revOf(p) }, job: jobOf(q.id), v: statSync(path.join(pdir(q.id), "project.json")).mtimeMs, log: L.items.at(-1)?.n || 0, logT: Math.max(0, ...L.items.slice(-5).map(x => x.done || x.t)) }; },
-  "GET /api/prompt": q => ({ prompt: agentPrompt(load(q.id)) }),
+  "GET /api/prompt": q => ({ prompt: agentPrompt(load(q.id), `http://localhost:${PORT}`, ROOT) }),
   "GET /api/profiles": () => ({ profiles: profiles() }),
   "GET /api/voices": () => { const c = readJ(path.join(ROOT, "voices.json"), { list: [] }), d = id => path.join(ROOT, "voice", "voices", id);
     const txt = id => { try { return readFileSync(path.join(d(id), "ref.txt"), "utf8").trim(); } catch { return ""; } };
@@ -128,7 +128,10 @@ const api = {
   "POST /api/note": b => { load(b.id); const text = clip(String(b.text || "").trim(), 4000); if (!text) throw new Error("내용을 적어 주세요"); const d = pdir(b.id), human = me().by == "human";
     if (b.reply) { const L = J.journal(d), q = L.items.find(x => x.n == b.reply && x.kind == "ask"); if (!q) throw new Error("없는 부탁 번호예요"); q.done = Date.now(); writeJ(path.join(d, "log.json"), L); }
     return J.note(d, { by: human ? "human" : "claude", kind: human ? "ask" : "say", text, ...(b.page ? { page: String(b.page).slice(0, 80) } : {}), ...(b.reply ? { reply: b.reply } : {}) }); },
-  "GET /api/me": () => ({ user: me(), setup: needSetup() }),
+  "GET /api/me": () => ({ user: me(), setup: needSetup(), root: ROOT, page: Date.now() - PAGE_AT }),
+  // 열린 화면이 4초마다 부른다. 에이전트가 보여 달라고 한 작업(SHOW)을 화면이 따라간다
+  "GET /api/ping": () => { PAGE_AT = Date.now(); return { show: SHOW, setup: needSetup() }; },
+  "POST /api/show": b => { load(b.id); SHOW = { id: b.id, n: Date.now() }; return { ok: true }; },
   // 처음 켰을 때 받는 세 가지. 다시 부르면 보낸 칸만 바뀐다. me.json 은 커밋되지 않는다
   "POST /api/setup": b => { adminOnly(); const f = path.join(PROFILES, "me.json"), o = readJ(f) || { ...readJ(path.join(PROFILES, "free.json")), id: "me", name: "", field: "", ad: "" };
     for (const k of ["name", "field", "ad"]) if (b[k] !== undefined) o[k] = String(b[k]).trim().slice(0, 300);
@@ -219,6 +222,7 @@ function sendFile(req, res, base, rel) {
     res.writeHead(206, { "Content-Type": type, "Content-Range": `bytes ${s}-${e}/${size}`, "Accept-Ranges": "bytes", "Content-Length": e - s + 1 }); pour(res, createReadStream(f, { start: s, end: e }));
   } else { res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" }); pour(res, createReadStream(f)); }
 }
+let PAGE_AT = 0, SHOW = null;
 const body = req => new Promise((ok, no) => { let s = ""; req.on("data", d => { s += d; if (s.length > 2e6) req.destroy(); }); req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(new Error("요청 형식 오류")); } }); });
 
 http.createServer(async (req, res) => {
@@ -251,4 +255,5 @@ http.createServer(async (req, res) => {
     return sendFile(req, res, WEB, p == "/" ? "index.html" : p.slice(1));
     });
   } catch (e) { if (!res.headersSent) json(400, { error: e.message }); }
-}).listen(PORT, "127.0.0.1", () => console.log(`http://localhost:${PORT}`));
+}).on("error", e => { console.error(e.code == "EADDRINUSE" ? `${PORT} 포트를 이미 쓰고 있어요. 이미 켜진 서버면 http://localhost:${PORT} 를 열면 되고, 다른 폴더의 서버면 node tools/reel.mjs open 으로 켜세요.` : e.message); process.exit(1); })
+  .listen(PORT, "127.0.0.1", () => console.log(`http://localhost:${PORT}`));
