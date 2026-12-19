@@ -345,7 +345,7 @@ function showJob(job) { if (job.step) JOB = job; else if (JOB) JOB = { ...JOB, .
 function hideJob() { JOB = null; drawBusy(); $("job").hidden = true; $("bar").hidden = true; }
 // 에이전트가 뒤에서 시작한 작업도 열어 둔 화면에 바로 뜨게 한다(화면은 옮기지 않는다)
 // 클로드가 칸을 바꾸면 화면도 따라 바뀐다. 사람이 글을 쓰는 중이면 손대지 않고 다 쓴 뒤에 바꾼다
-let PV = 0; const typing = () => { const a = document.activeElement; return !!a && a.id != "logIn" && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !$("charEd").hidden || !$("modal").hidden || !!TH_T; };
+let PV = 0; const typing = () => { const a = document.activeElement; return !!a && a.id != "logIn" && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !$("charEd").hidden || !$("first").hidden || !$("modal").hidden || !!TH_T; };
 const playing = () => [...document.querySelectorAll("video")].some(v => !v.paused && !v.ended);
 function takeNew(j) { drawLog(j); if (j.v == PV || typing() || playing()) return; const m = $("main").scrollTop; P = j.project; PV = j.v; render(); $("main").scrollTop = m; }
 setInterval(async () => { if (HOSTED || POLL || !CUR || document.hidden) return; const id = CUR; try { const j = await api("/api/project?id=" + encodeURIComponent(id)); if (POLL || CUR != id || !P) return; takeNew(j);
@@ -413,16 +413,18 @@ function showStart() { document.body.classList.add("hosted"); $("stRepo").href =
 
 1. README.md의 "필요한 것"이 깔려 있는지 확인하고, 없는 것은 나에게 물어보고 설치해 줘.
 2. npm install 을 한 뒤 node tools/setup.mjs 를 돌리고, 내 목소리 녹음을 등록해 줘.
-3. 내 브랜드 프로필을 만들어 줘: (이름 · 분야 · 말투 · 끝에 넣을 광고 한 줄)
+3. 화면이 처음 열리면 내가 계정 이름, 어떤 계정인지, 끝 광고를 적을게.
 4. 이 주제로 릴스 한 편을 만들어 줘: (주제)
    참고할 인스타그램 계정: (계정)
 
 게시는 하지 말고 완성 영상만 보여 줘.`; }
+async function saveFirst() { try { await api("/api/setup", { name: $("fName").value, field: $("fField").value, ad: $("fAd").value }); PROFILES = (await api("/api/profiles")).profiles; PF_CUR = "me"; drawAdmin(); $("first").hidden = true; } catch (e) { toast(e.message); } }
 async function copyStart() { try { await navigator.clipboard.writeText($("stPrompt").value); toast("복사됨"); } catch (e) { $("stPrompt").select(); toast("복사 실패 · 직접 복사"); } }
 (async () => {
   if (HOSTED) return showStart();
   if ((localStorage.getItem("reel_logon") ?? (innerWidth >= 1280 ? "1" : "0")) == "1") { $("log").hidden = false; document.body.classList.add("logon"); }
   try { PROFILES = (await api("/api/profiles")).profiles; } catch (e) {}
+  try { if ((await api("/api/me")).setup) { $("first").hidden = false; setTimeout(() => $("fName").focus(), 50); } } catch (e) {}
   await refresh(); drawAdmin(); let cur = null; try { cur = localStorage.getItem("reel_cur"); } catch (e) {}
   await pick(RUNS.find(r => r.id == cur)?.id || null); route(); })();
 

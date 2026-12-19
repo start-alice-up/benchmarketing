@@ -19,6 +19,7 @@
 | 도구 | 하는 일 |
 |---|---|
 | `list` · `new {name, profile}` | 작업 찾기 · 만들기 |
+| `setup {name, field, ad}` | 이 PC 주인의 계정(`profiles/me.json`, 커밋 안 됨). 처음 켜면 화면도 같은 세 가지를 묻는다. 새 작업은 이 프로필로 만들어진다. 나중에 바꾸는 것도 이 도구로 |
 | `next {id}` | 사람이 고친 것 · 부탁 · 지금 상태 · 할 일(`todo`). 시작할 때와 한 단계 끝날 때마다 부른다 |
 | `write {id, …}` | 칸 채우기: `links`(중점을 맨 앞에), `perf`, `info`, `materials`, `lines`(대본), `title`, `caption`, `pinned`, `covers`, `cover`, `layout`, `voice`, `speed`, `sound` |
 | `find_file` · `add_file` | 보관함에서 찾아 넣기 · 받은 파일을 보관함과 작업에 넣기(출처·라이선스 필수) |

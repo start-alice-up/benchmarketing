@@ -14,3 +14,5 @@ tools/gs/
 tools/gsv/
 voice/
 tools/gs_req*.txt
+
+profiles/me.json

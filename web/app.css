@@ -289,3 +289,6 @@ body.logon #main{right:320px}
 .lf{display:flex;align-items:flex-end;gap:4px;padding:10px 8px 12px 14px;border-top:1px solid var(--bd2)}.lf .in{flex:1;min-width:0;resize:none;height:auto}.lf .ib{color:var(--bl)}
 @media(max-width:1000px){#log{width:min(320px,100vw);box-shadow:0 0 16px #0003}body.logon #main{right:0}}
 body.hosted #log,body.hosted .lgb{display:none}
+
+/* 처음 켰을 때 */
+.fform{display:grid;gap:16px;padding:4px 0 20px}.fform label{display:grid;gap:6px;font-size:13px;color:var(--tx2)}.fform .in{width:100%}

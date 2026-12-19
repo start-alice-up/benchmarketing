@@ -208,6 +208,15 @@
   <div class="df"><button class="btn text" onclick="saveCharEd(true)">프로필 기본값으로 저장</button><div class="grow"></div><button class="btn text" onclick="closeCharEd()">취소</button><button class="btn fill" onclick="saveCharEd(false)">저장</button></div>
 </div></div>
 
+<!-- 처음 켰을 때 한 번 -->
+<div class="scrim" id="first" hidden><form class="dlg" onsubmit="event.preventDefault();saveFirst()">
+  <div class="dh"><h2>내 계정</h2></div>
+  <div class="fform"><label>이름<input class="in" id="fName" maxlength="40" required></label>
+    <label>어떤 계정<input class="in" id="fField" maxlength="120" placeholder="집밥 레시피" required></label>
+    <label>끝 광고 (선택)<input class="in" id="fAd" maxlength="300" placeholder="○○반찬, 네이버에서 검색"></label></div>
+  <div class="df"><div class="grow"></div><button class="btn fill">시작</button></div>
+</form></div>
+
 <!-- 확인 창 -->
 <div class="scrim" id="modal" hidden><div class="dlg">
   <div class="dh"><h2 id="mTitle"></h2></div>

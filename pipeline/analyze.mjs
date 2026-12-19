@@ -24,7 +24,7 @@ function prompt(P, profile) {
   return `당신은 인스타그램 릴스 기획자입니다. 아래 레퍼런스 릴스가 왜 잘 됐는지 분석해 "성공 공식 10"을 뽑고, 그 공식을 차례로 적용한 우리 릴스 기획안(대본)을 씁니다.
 
 ## 내 계정
-${profile ? `이름: ${profile.name} · 분야: ${profile.field}\n말투: ${profile.tone}\n지켜야 할 규칙: ${(profile.rules || []).join(" / ")}${profile.ad ? `\n끝 광고(마지막 cta 문장에만): ${profile.ad}` : ""}` : "(프로필 없음 — 중립적인 정보 전달 말투)"}
+${profile ? `이름: ${profile.name} · 분야: ${profile.field}\n말투: ${profile.tone}\n지켜야 할 규칙: ${(profile.rules || []).join(" / ")}${profile.id == "me" ? "\n대본 방향과 예시에 나오는 다른 회사·서비스 이름과 광고는 다른 계정의 것이니 쓰지 않음" + (profile.ad ? "" : "\n끝 광고: 없음. 마지막 cta 문장은 고정댓글 안내와 팔로우 이유로 끝냄") : ""}${profile.ad ? `\n끝 광고(마지막 cta 문장에만): ${profile.ad}` : ""}` : "(프로필 없음 — 중립적인 정보 전달 말투)"}
 ${styleNote()}
 ## 사실 메모 (대본에 쓸 사실은 먼저 여기서 가져옵니다)
 ${P.info || "(비어 있음)"}

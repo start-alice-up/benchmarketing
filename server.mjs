@@ -46,7 +46,9 @@ const subOf = p => `${p.created} · 레퍼런스 ${p.links.length}개${(p.source
 // 프로필(브랜드·말투·색): 공용(profiles/) + 사용자 자기 것(work/_users/<id>/profiles/). 같은 id면 자기 것이 먼저
 const udir = () => path.join(WORK, "_users", me().id, "profiles");
 const pfIn = d => existsSync(d) ? readdirSync(d).filter(f => f.endsWith(".json")).map(f => readJ(path.join(d, f))).filter(Boolean) : [];
-const profiles = () => { const own = me().admin ? [] : pfIn(udir()).map(p => ({ ...p, own: true })); return [...own, ...pfIn(PROFILES).filter(p => !own.some(o => o.id == p.id))]; };
+const profiles = () => { const own = me().admin ? [] : pfIn(udir()).map(p => ({ ...p, own: true })); return [...own, ...pfIn(PROFILES).filter(p => !own.some(o => o.id == p.id)).sort((a, b) => (b.id == "me") - (a.id == "me"))]; };
+// 새로 받은 PC에서 처음 켰는지: 내 계정(profiles/me.json)도 작업도 없을 때
+const needSetup = () => !existsSync(path.join(PROFILES, "me.json")) && !readdirSync(WORK).some(d => existsSync(path.join(WORK, d, "project.json")));
 
 // ── 오래 걸리는 일(분석·제작)은 뒤에서 돌리고 job.json에 진행 상황을 적는다 ──
 // 영상 제작(그래픽카드)은 한 번에 한 편, 분석·기획·표지는 한 번에 두 건. 나머지는 순서를 기다린다
@@ -126,7 +128,11 @@ const api = {
   "POST /api/note": b => { load(b.id); const text = clip(String(b.text || "").trim(), 4000); if (!text) throw new Error("내용을 적어 주세요"); const d = pdir(b.id), human = me().by == "human";
     if (b.reply) { const L = J.journal(d), q = L.items.find(x => x.n == b.reply && x.kind == "ask"); if (!q) throw new Error("없는 부탁 번호예요"); q.done = Date.now(); writeJ(path.join(d, "log.json"), L); }
     return J.note(d, { by: human ? "human" : "claude", kind: human ? "ask" : "say", text, ...(b.page ? { page: String(b.page).slice(0, 80) } : {}), ...(b.reply ? { reply: b.reply } : {}) }); },
-  "GET /api/me": () => ({ user: me() }),
+  "GET /api/me": () => ({ user: me(), setup: needSetup() }),
+  // 처음 켰을 때 받는 세 가지. 다시 부르면 보낸 칸만 바뀐다. me.json 은 커밋되지 않는다
+  "POST /api/setup": b => { adminOnly(); const f = path.join(PROFILES, "me.json"), o = readJ(f) || { ...readJ(path.join(PROFILES, "free.json")), id: "me", name: "", field: "", ad: "" };
+    for (const k of ["name", "field", "ad"]) if (b[k] !== undefined) o[k] = String(b[k]).trim().slice(0, 300);
+    if (!o.name || !o.field) throw new Error("이름과 어떤 계정인지 적어 주세요"); writeJ(f, o); return { profile: o }; },
   "POST /api/rename": b => { const p = load(b.id); p.name = String(b.name).slice(0, 60); save(p); return { ok: true }; },
   "POST /api/delete": async b => { load(b.id); mkdirSync(TRASH, { recursive: true }); if (running.has(b.id)) throw new Error("만드는 중이에요. 끝난 뒤에 지워 주세요");
     for (let i = 0; ; i++) try { renameSync(pdir(b.id), path.join(TRASH, b.id + "_" + Date.now())); return { ok: true }; } catch (e) { if (i >= 10) throw new Error("영상이 다른 프로그램에서 열려 있어요. 닫고 다시 지워 주세요"); await new Promise(r => setTimeout(r, 300)); } },

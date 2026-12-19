@@ -22,7 +22,8 @@
    - `node tools/voice.mjs add <녹음 파일> <이름>` — 내 목소리 등록(한 사람이 5~12초 또렷하게 말한 녹음)
    - `node server.mjs` → http://localhost:4710
 2. 이 폴더에서 자기 에이전트(Claude Code 등)를 열고 주제를 말한다. 기획·분석은 그 PC에 로그인된 `claude` 명령으로 돈다(별도 API 키 없음).
-3. 내 브랜드·말투·색은 `profiles/`, 목소리는 `voices.json`, 이름·로고는 `web/brand.js`에서 바꾼다.
+3. 처음 켜면 화면이 계정 이름, 어떤 계정인지, 끝 광고(선택)를 묻는다. 나중에 바꿀 때는 에이전트에게 말한다.
+4. 더 바꾸고 싶으면: 브랜드·말투·색은 `profiles/`, 목소리는 `voices.json`, 이름·로고는 `web/brand.js`에서 바꾼다.
 
 필요한 것: 윈도우, Node 20+, Python 3.11 또는 3.12, ffmpeg, yt-dlp, Microsoft Edge, 그래픽카드(음성 생성; 없으면 느리다).
 
