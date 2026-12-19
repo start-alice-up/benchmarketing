@@ -1,6 +1,6 @@
 // 에셋 보관함 명령
 //   node tools/assets.mjs find "창고 재고" [--kind photo]
-//   node tools/assets.mjs add <파일> --kind photo --tags "창고,재고" --source <주소> --license Unsplash --author <이름>
+//   node tools/assets.mjs add <파일> --kind photo --tags "창고,재고" --source <주소> --license Unsplash --author <이름> --url <파일 바로 받는 주소>
 //   node tools/assets.mjs use <에셋id> <작업id>
 //   node tools/assets.mjs list
 import path from "node:path";
@@ -15,6 +15,6 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 if (cmd == "find") console.log(find(pos.join(" "), opt.kind).map(row).join("\n") || "없음");
 else if (cmd == "list") console.log(list().map(row).join("\n") || "없음");
-else if (cmd == "add") console.log(row(add(pos[0], { kind: opt.kind, tags: (opt.tags || "").split(",").map(s => s.trim()).filter(Boolean), source: opt.source, license: opt.license, author: opt.author, name: opt.name, project: opt.project })));
+else if (cmd == "add") console.log(row(add(pos[0], { kind: opt.kind, tags: (opt.tags || "").split(",").map(s => s.trim()).filter(Boolean), source: opt.source, license: opt.license, author: opt.author, url: opt.url, name: opt.name, project: opt.project })));
 else if (cmd == "use") console.log(use(pos[0], path.join(root, "work", pos[1]), pos[1]));
 else console.log("find | list | add | use");

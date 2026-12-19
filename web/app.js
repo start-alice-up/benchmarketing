@@ -13,7 +13,7 @@ function toast(m, t = 2600) { const e = $("toast"); e.textContent = m; e.classLi
 async function api(path, body) {
   // 대본을 보내는 요청에는 이 화면이 불러온 대본의 판 번호를 같이 보낸다(옛 화면이 새 대본을 덮어쓰지 않게)
   if (body && typeof P != "undefined" && P && body.id == P.id && (body.lines || body.finalLines || body.staging) && P.rev) body = { ...body, rev: P.rev };
-  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "x-by": "page" }, body: JSON.stringify(body) });
   const j = await r.json(); if (!r.ok || j.error) { if (/다른 곳에서 바뀌었어요/.test(j.error || "") && P) setTimeout(() => openRun(P.id), 50); throw new Error(j.error || r.statusText); }
   if (j.rev && P && body?.id == P.id) P.rev = j.rev; return j;
 }
@@ -38,8 +38,13 @@ function route() {
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id == "p-" + r));
   document.querySelectorAll("#nav a").forEach(a => { a.classList.toggle("on", a.dataset.r == r); a.classList.toggle("off", NEED.includes(a.dataset.r) && !P); });
   if (r != "result" && r != "analysis") document.querySelectorAll("video").forEach(v => v.pause());
-  $("main").scrollTop = 0;
+  $("main").scrollTop = 0; drawNav(); if (r == "thumb") thFill();
 }
+// 왼쪽 메뉴의 순서 표시: 끝난 단계는 칠한 동그라미, 지금 도는 단계까지 선을 칠한다
+let JOB = null; const JOB_AT = { refan: "analysis", analyze: "plan", restage: "plan", layout: "thumb", thumbs: "thumb", covers: "thumb", render: "result" };
+function drawNav() { const done = !P ? {} : { source: (P.links || []).length, analysis: Object.keys(P.ra || {}).length, plan: (P.plan || []).length, thumb: (P.coverFiles || []).some(Boolean), result: outKey(), report: (P.fb || []).length };
+  const as = [...document.querySelectorAll("#nav a.st")], at = JOB ? JOB_AT[JOB.step] : null, k = as.findIndex(a => a.dataset.r == at), reach = Math.max(k, as.findLastIndex(a => done[a.dataset.r]));
+  as.forEach((a, i) => { const run = a.dataset.r == at; a.classList.toggle("run", run); a.classList.toggle("done", !run && !!done[a.dataset.r]); a.classList.toggle("fill", i > 0 && i <= reach); }); }
 addEventListener("hashchange", () => { if (!HOSTED) route(); });
 const landing = p => p.state == "done" ? "result" : (p.plan || []).length || p.state == "planned" ? "plan" : "source";
 
@@ -155,10 +160,11 @@ function render() {
 
   // 결과
   const vidBox = k => { const x = V[k], o = x.role == "out";
-    return `<div class="vid"><div class="lab"><span class="chip ${o ? "b" : ""}">${o ? "완성" : "레퍼런스" + (refs.length > 1 ? " " + k.toUpperCase() : "")}</span>${esc(x.who)}<small>${(+x.dur).toFixed(1)}초 · ${x.cuts.length}컷</small></div><video id="v-${k}" src="${x.src}#t=0.5" controls playsinline preload="metadata"></video></div>`; };
+    return `<div class="vid"><div class="lab"><span class="chip ${o ? "b" : ""}">${o ? "완성" : "레퍼런스" + (refs.length > 1 ? " " + k.toUpperCase() : "")}</span><b title="${esc(x.who)}">${esc(x.who)}</b><small>${(+x.dur).toFixed(1)}초 · ${x.cuts.length}컷</small></div><video id="v-${k}" src="${x.src}#t=0.5" controls playsinline preload="metadata" onerror="vidGone(this)"></video>${o ? '<div class="cover-busy">준비 중</div>' : ""}</div>`; };
+  if (!out && JOB) setTimeout(drawBusy);
   $("result").style.setProperty("--nc", Math.max(2, refs.length + 1));
   $("result").innerHTML = refs.length ? refs.map(vidBox).join("") + (out ? vidBox(out) : `<div class="vid"><div class="lab"><span class="chip b">완성</span></div><div class="pend">${ms("hourglass_empty")}</div></div>`) : '<div class="empty">없음</div>';
-  if (out) { $("dlBtn").hidden = false; $("dlBtn").href = V[out].src; }
+  if (out) $("dlBtn").hidden = false;
   const tracks = [...refs, ...(out ? [out] : [])];
   if (out && (P.plan || []).length) { $("rsCard").hidden = false; $("resScript").innerHTML = P.plan.map((p, i) => `<p contenteditable="true" data-i="${i}" onblur="saveLine(this)" oninput="later(this,saveLine)">${rich(p.line)}</p>`).join(""); }
   if (tracks.length) { $("tlCard").hidden = false; const mx = Math.max(...tracks.map(k => +V[k].dur));
@@ -218,6 +224,11 @@ document.querySelectorAll("#planTabs button").forEach(b => b.onclick = () => { d
 async function saveKit(k, v) { P[k] = v; try { await api("/api/update", { id: P.id, [k]: v }); toast("저장됨"); } catch (e) { toast(e.message); } }
 async function pickCover(i) { if (!P.covers?.[i]) return; P.cover = P.covers[i]; try { await api("/api/update", { id: P.id, cover: i }); render(); toast(P.coverFile ? "다음 제작부터 적용" : "저장됨"); } catch (e) { toast(e.message); } }
 
+// ── 내려받기 ── 이 PC의 다운로드 폴더에 바로 저장한다
+async function saveFile(what, i) { try { const r = await api("/api/save", { id: P.id, what, i }); toast(`다운로드 폴더에 저장됨 · ${r.name}`, 5000); } catch (e) { toast(e.message, 4000); } }
+// 화면을 열어 둔 사이 영상이 새로 만들어졌으면 새 주소로 다시 불러온다(한 번만)
+async function vidGone(v) { if (v.dataset.re) return; v.dataset.re = 1; try { const j = await api("/api/project?id=" + encodeURIComponent(P.id)), k = v.id.slice(2), s = j.project.vids?.[k]?.src; if (s) { P.vids[k].src = s; v.src = s + "#t=0.5"; } } catch (e) { } }
+
 // ── 캐릭터 편집 ──
 let CE = null;
 function openCharEd() { if (!P) return; const cast = JSON.parse(JSON.stringify(castNow()));
@@ -233,8 +244,6 @@ function drawCharEd() { const c = CE.cast[CE.cur], keys = Object.keys(CE.cast), 
   $("ceForm").innerHTML = `<div class="cegrid">
       <label>이름<input class="in" data-f="name" maxlength="12" value="${esc(c.name || "")}"></label>
       <label>이름표<input class="in" data-f="badge" maxlength="8" value="${esc(c.badge || "")}"></label>
-      ${sel("voice", "목소리", CVOICES, /Neural$/.test(c.voice || "") ? (/InJoon/.test(c.voice) ? "male" : /SunHi/.test(c.voice) ? "female" : "third") : c.voice || "female")}
-      ${sel("style", "말투", STYLES, c.style || "normal")}
     </div>
     <div class="cerow"><button class="btn" onclick="$('ceFile').click()">${ms("upload")}그림 올리기</button>${own ? `<button class="btn text" onclick="dropOwnArt()">기본 그림</button>` : ""}</div>
     ${own ? "" : `<div class="cegrid">
@@ -256,7 +265,7 @@ function addChar() { const k = ["a", "b", "c"].find(x => !CE.cast[x]); if (!k) r
   CE.cast[k] = { name: "캐릭터 " + (Object.keys(CE.cast).length + 1), shape: "box", color: "#8fb7ff", voice: "male" }; CE.cur = k; drawCharEd(); }
 function delChar() { delete CE.cast[CE.cur]; CE.cur = Object.keys(CE.cast)[0]; if (!CE.cur) return saveCharEd(false); drawCharEd(); }
 function dropOwnArt() { const c = CE.cast[CE.cur]; delete c.file; delete c.img; c.shape ||= "blob"; drawCharEd(); }
-async function upload(f) { const r = await fetch(`/api/upload?id=${encodeURIComponent(P.id)}&name=${encodeURIComponent(f.name)}`, { method: "PUT", body: f }); const j = await r.json(); if (j.error) throw new Error(j.error); return j.name; }
+async function upload(f) { const r = await fetch(`/api/upload?id=${encodeURIComponent(P.id)}&name=${encodeURIComponent(f.name)}`, { method: "PUT", headers: { "x-by": "page" }, body: f }); const j = await r.json(); if (j.error) throw new Error(j.error); return j.name; }
 async function ownArtPicked(inp) { const f = inp.files[0]; inp.value = ""; if (!f) return;
   if (!/\.(png|jpe?g|webp)$/i.test(f.name)) return toast("PNG · JPG · WEBP");
   try { const name = await upload(f), c = CE.cast[CE.cur]; c.file = name; delete c.img; if (!(P.sources || []).includes(name)) (P.sources ||= []).push(name); drawCharEd(); } catch (e) { toast(e.message); } }
@@ -268,12 +277,15 @@ async function saveCharEd(toProfile) { const cast = CE.cast;
       pf.characters = JSON.parse(JSON.stringify(cast)); await api("/api/profile", pf); }
     await api("/api/update", { id: P.id, cast });
     P.cast = cast; (P.plan || []).forEach(x => { if (x.speaker && !cast[x.speaker]) x.speaker = null; (x.turns || []).forEach(t => { if (t.speaker && !cast[t.speaker]) t.speaker = null; }); });
-    closeCharEd(); render(); if ((P.plan || []).length) await saveStaging(); toast("저장됨");
+    // 아무 문장에도 안 붙어 있으면 광고 문장을 뺀 모든 문장에 차례로 붙인다(붙어야 영상에 나온다)
+    const ks = Object.keys(cast), L = P.plan || [], has = L.some(x => x.speaker || (x.turns || []).some(t => t.speaker));
+    if (ks.length && !has) L.forEach((x, i) => { if (x.scene == "cta") return; const k = ks[i % ks.length]; x.speaker = k; x.turns = sentencesOf(x.line).map((_, n) => ({ expr: "neutral", ...(x.turns?.[n] || {}), speaker: k })); });
+    closeCharEd(); render(); if (L.length) await saveStaging(); toast(ks.length ? "저장됨 · 다음 제작부터 나옴" : "저장됨");
   } catch (e) { toast(e.message); } }
 
 // ── 작업 목록 ──
 async function refresh() { try { RUNS = (await api("/api/projects")).projects; } catch (e) { RUNS = []; toast("서버 꺼짐", 4000); } drawHome(); }
-async function load(id) { const j = await api("/api/project?id=" + encodeURIComponent(id)); P = j.project; render(); if (j.job?.state == "running") { showJob(j.job); poll(id); } else hideJob(); return j; }
+async function load(id) { const j = await api("/api/project?id=" + encodeURIComponent(id)); P = j.project; PV = j.v; render(); drawLog(j); if (j.job?.state == "running") { showJob(j.job); poll(id); } else hideJob(); return j; }
 async function pick(id) { CUR = id || null; stopPoll(); hideJob(); if (id) { try { await load(id); localStorage.setItem("reel_cur", id); } catch (e) { P = null; CUR = null; render(); } } else { P = null; render(); } }
 async function openRun(id) { closeMenus(); await pick(id); if (P) go(landing(P)); }
 async function newProject() { closeMenus(); try { const j = await api("/api/new", {}); await refresh(); await pick(j.project.id); go("source"); setTimeout(() => $("linkIn").focus(), 80); } catch (e) { toast(e.message, 3500); } }
@@ -323,24 +335,54 @@ drop.addEventListener("drop", e => addFiles([...e.dataTransfer.files]));
 
 // ── 진행 ──
 function stopPoll() { clearInterval(POLL); POLL = null; }
-function showJob(job) { const L = job.logs || []; $("job").hidden = false; $("bar").hidden = false; $("jobText").textContent = L[L.length - 1] || "시작"; $("job").title = L.slice(-6).join("\n"); }
-function hideJob() { $("job").hidden = true; $("bar").hidden = true; }
-function poll(id) { stopPoll();
+// 만드는 중인 것은 화면에 "준비 중"으로 덮는다(옛것을 새것으로 착각하고 내려받지 않게)
+const making = r => !!JOB && JOB_AT[JOB.step] == r;
+function drawBusy() { drawNav(); const th = making("thumb") || making("result") || JOB?.step == "analyze";
+  $("thMine").classList.toggle("wait", th); document.querySelectorAll("#thMine .dl").forEach(b => b.disabled = th);
+  const rs = making("result"); $("result").classList.toggle("wait", rs); $("dlBtn").disabled = rs; }
+function showJob(job) { if (job.step) JOB = job; else if (JOB) JOB = { ...JOB, ...job }; drawBusy(); const L = job.logs || []; $("job").hidden = false; $("bar").hidden = false; $("jobText").textContent = L[L.length - 1] || "시작"; $("job").title = L.slice(-6).join("\n"); }
+function hideJob() { JOB = null; drawBusy(); $("job").hidden = true; $("bar").hidden = true; }
+// 에이전트가 뒤에서 시작한 작업도 열어 둔 화면에 바로 뜨게 한다(화면은 옮기지 않는다)
+// 클로드가 칸을 바꾸면 화면도 따라 바뀐다. 사람이 글을 쓰는 중이면 손대지 않고 다 쓴 뒤에 바꾼다
+let PV = 0; const typing = () => { const a = document.activeElement; return !!a && a.id != "logIn" && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !$("charEd").hidden || !$("modal").hidden || !!TH_T; };
+const playing = () => [...document.querySelectorAll("video")].some(v => !v.paused && !v.ended);
+function takeNew(j) { drawLog(j); if (j.v == PV || typing() || playing()) return; const m = $("main").scrollTop; P = j.project; PV = j.v; render(); $("main").scrollTop = m; }
+setInterval(async () => { if (HOSTED || POLL || !CUR || document.hidden) return; const id = CUR; try { const j = await api("/api/project?id=" + encodeURIComponent(id)); if (POLL || CUR != id || !P) return; takeNew(j);
+  if (j.job?.state == "running") { P.state = j.project.state; drawTop(); showJob(j.job); poll(id, true); } } catch (e) { } }, 4000);
+
+// ── 기록 ── 클로드가 한 일 · 사람이 고친 것 · 부탁을 시간 순으로
+let LOG_SIG = "", LOG_SEEN = {}; try { LOG_SEEN = JSON.parse(localStorage.getItem("reel_log") || "{}"); } catch (e) { }
+const logOpen = () => !$("log").hidden, STEP_N = { refan: "레퍼런스 분석", analyze: "기획", restage: "화면 구성", layout: "화면 틀", thumbs: "썸네일", covers: "표지 문구", render: "영상 제작" };
+function toggleLog(on = !logOpen()) { $("log").hidden = !on; document.body.classList.toggle("logon", on); localStorage.setItem("reel_logon", on ? "1" : "0"); LOG_SIG = ""; if (on && P) api("/api/project?id=" + encodeURIComponent(P.id)).then(drawLog).catch(() => { }); }
+async function drawLog(j) { if (!P || !j) return; $("logBtn").hidden = false; const n = j.log || 0, sig = P.id + n + "|" + j.logT; if (sig == LOG_SIG) return; LOG_SIG = sig;
+  let L; try { L = await api("/api/log?id=" + encodeURIComponent(P.id)); } catch (e) { return; }
+  if (logOpen()) { LOG_SEEN[P.id] = n; localStorage.setItem("reel_log", JSON.stringify(LOG_SEEN)); }
+  const fresh = L.items.filter(x => x.by == "claude" && x.kind != "job" && x.n > (LOG_SEEN[P.id] || 0)).length; $("logN").hidden = !fresh; $("logN").textContent = fresh;
+  const tm = t => { const d = new Date(t), s = d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }); return d.toDateString() == new Date().toDateString() ? s : `${d.getMonth() + 1}.${d.getDate()} ${s}`; };
+  const big = /^(화면 틀|캐릭터|장면 자료|에이전트 칸|성과)$/, items = L.items.filter(x => !(x.kind == "job" && x.state == "start" && L.items.some(y => y.kind == "job" && y.step == x.step && y.state != "start" && y.n > x.n)));
+  $("logList").innerHTML = items.map(x => { const who = x.by == "human" ? "나" : x.by == "claude" ? "클로드" : "", st = x.kind == "ask" ? `<span class="chip ${x.done ? "g" : "y"}">${x.done ? "완료" : x.t <= L.seen ? "확인함" : "대기"}</span>` : "";
+    const body = x.kind == "edit" ? `<b>${esc(x.field)}</b>${big.test(x.field) ? "" : `${x.before ? `<del>${esc(x.before)}</del>` : ""}${x.after ? `<ins>${esc(x.after)}</ins>` : ""}`}` : x.kind == "job" ? `<b>${STEP_N[x.step] || x.step}</b> ${x.state == "start" ? "시작" : x.state == "done" ? `완료 · ${x.sec >= 60 ? Math.floor(x.sec / 60) + "분 " : ""}${x.sec % 60}초` : "멈춤"}${x.text ? `<ins>${esc(x.text)}</ins>` : ""}` : x.kind == "file" ? `<b>자료</b> ${esc(x.text)}` : `<p>${esc(x.text)}</p>`;
+    return `<div class="li ${x.by} ${x.kind}"><small>${who ? who + " · " : ""}${tm(x.t)} ${st}</small>${body}</div>`; }).join("") || '<div class="empty">없음</div>';
+  $("logList").scrollTop = 1e9; }
+async function sendAsk() { const i = $("logIn"), text = i.value.trim(); if (!text || !P) return; i.value = ""; const pg = document.querySelector(`#nav a[data-r="${ROUTE}"] em`)?.textContent || "";
+  try { await api("/api/note", { id: P.id, text, page: pg }); LOG_SIG = ""; drawLog(await api("/api/project?id=" + encodeURIComponent(P.id))); } catch (e) { i.value = text; toast(e.message); } }
+
+function poll(id, quiet) { stopPoll();
   POLL = setInterval(async () => { let j; try { j = await api("/api/project?id=" + encodeURIComponent(id)); } catch (e) { return; }
-    const job = j.job || {}; if (CUR != id) return stopPoll(); if (job.state == "running") { if (P.state != j.project.state) { P.state = j.project.state; drawTop(); } return showJob(job); }
+    const job = j.job || {}; if (CUR != id) return stopPoll(); drawLog(j); if (job.state == "running") { if (P.state != j.project.state) { P.state = j.project.state; drawTop(); } return showJob(job); }
     stopPoll(); hideJob(); await refresh(); await load(id);
     if (job.state == "error") return toast(job.error, 8000);
-    const to = { analyze: ["plan", "기획 완료"], refan: ["analysis", "분석 완료"], thumbs: ["thumb", "썸네일 완료"] }[job.step] || ["result", "제작 완료"]; go(to[0]); toast(to[1], 3500);
+    const to = { analyze: ["plan", "기획 완료"], refan: ["analysis", "분석 완료"], thumbs: ["thumb", "썸네일 완료"], covers: ["thumb", "썸네일 완료"], layout: ["thumb", "화면 틀 완료"], restage: ["plan", "화면 구성 완료"] }[job.step] || ["result", "제작 완료"]; if (!quiet) go(to[0]); toast(to[1], 3500);
   }, 2000); }
 async function startMake() { if (!P) return;
   if ($("linkIn").value.trim()) await addLink();
   if (!(P.links || []).length) { $("linkIn").focus(); return toast("레퍼런스 없음"); }
   if (!$("info").value.trim()) { $("info").focus(); return toast("사실 메모 없음"); }
   try { await api("/api/analyze", { id: P.id, links: P.links, info: $("info").value }); } catch (e) { return toast(e.message, 4000); }
-  P.state = "analyzing"; drawTop(); showJob({ logs: ["분석 시작"] }); poll(P.id); }
+  P.state = "analyzing"; drawTop(); showJob({ step: "analyze", logs: ["분석 시작"] }); poll(P.id); }
 async function makeVideo() { if (!P || !(P.plan || []).length) return toast("기획 없음");
   try { await api("/api/render", { id: P.id, lines: planLines() }); } catch (e) { return toast(e.message, 5000); }
-  P.state = "rendering"; drawTop(); showJob({ logs: ["제작 시작"] }); poll(P.id); }
+  P.state = "rendering"; drawTop(); showJob({ step: "render", logs: ["제작 시작"] }); poll(P.id); }
 async function getCapcut() { closeMenus(); if (!P) return; try { const j = await api("/api/capcut", { id: P.id }); toast(j.capcut.placed ? `캡컷 · ${j.capcut.name}` : `저장됨 · out/capcut/${j.capcut.name}`, 6000); } catch (e) { toast(e.message, 4000); } }
 
 // ── 관리: 프로필 ──
@@ -369,7 +411,7 @@ function showStart() { document.body.classList.add("hosted"); $("stRepo").href =
 받은 폴더의 AGENTS.md를 읽고 그대로 따라 줘.
 
 1. README.md의 "필요한 것"이 깔려 있는지 확인하고, 없는 것은 나에게 물어보고 설치해 줘.
-2. npm install 을 한 뒤 node server.mjs 로 켜고 http://localhost:4710 을 열어 줘.
+2. npm install 을 한 뒤 node tools/setup.mjs 를 돌리고, 내 목소리 녹음을 등록해 줘.
 3. 내 브랜드 프로필을 만들어 줘: (이름 · 분야 · 말투 · 끝에 넣을 광고 한 줄)
 4. 이 주제로 릴스 한 편을 만들어 줘: (주제)
    참고할 인스타그램 계정: (계정)
@@ -378,6 +420,7 @@ function showStart() { document.body.classList.add("hosted"); $("stRepo").href =
 async function copyStart() { try { await navigator.clipboard.writeText($("stPrompt").value); toast("복사됨"); } catch (e) { $("stPrompt").select(); toast("복사 실패 · 직접 복사"); } }
 (async () => {
   if (HOSTED) return showStart();
+  if ((localStorage.getItem("reel_logon") ?? (innerWidth >= 1280 ? "1" : "0")) == "1") { $("log").hidden = false; document.body.classList.add("logon"); }
   try { PROFILES = (await api("/api/profiles")).profiles; } catch (e) {}
   await refresh(); drawAdmin(); let cur = null; try { cur = localStorage.getItem("reel_cur"); } catch (e) {}
   await pick(RUNS.find(r => r.id == cur)?.id || null); route(); })();
@@ -431,6 +474,7 @@ async function drawAnalysis() {
       <div class="card"><div class="ch"><h2>순서</h2></div><table class="tb">${(H.beats || []).map(b => `<tr class="click" onclick="anSeek(${+b.t})"><td style="width:80px">${tBtn(b.t)}</td><td>${esc(b.what)}</td></tr>`).join("")}</table></div>
       <div class="card"><div class="ch"><h2>공식 · 카피</h2></div><table class="tb">${(H.formulas || []).map(f => `<tr><td style="width:170px"><span class="chip b">${f.n} ${esc(F[f.n - 1] || "")}</span></td><td>${esc(f.how)}</td></tr>`).join("")}${(H.copy || []).map(c => `<tr><td><span class="chip y">${esc(c.type)}</span></td><td>${esc(c.how)}</td></tr>`).join("")}</table></div>`;
     $("anTime").innerHTML = `<div class="card"><table class="tb"><tr><th>시간</th><th>내레이션</th><th>자막</th><th>장면</th></tr>${(R.timeline || []).map(x => `<tr class="click" onclick="anSeek(${+x.s})"><td class="top" style="white-space:nowrap">${tBtn(x.s)} – ${(+x.e).toFixed(2)}</td><td class="top">${esc(x.narr)}</td><td class="top">${esc(x.sub)}</td><td class="top">${esc(x.scene)}</td></tr>`).join("")}</table></div>`;
+    const SC = R.script; if (SC) $("anOver").insertAdjacentHTML("beforeend", `<div class="card"><div class="ch"><h2>말투 · 정보</h2></div>${rows([["말투", esc(SC.tone)], ["말끝", (SC.endings || []).map(x => `<span class="chip">${esc(x)}</span>`).join(" ")], ["자주 쓰는 말", (SC.phrases || []).map(x => `<span class="chip">${esc(x)}</span>`).join(" ")], ["내용", ul(SC.points)], ["정보", ul(SC.facts)]])}</div>`);
     const D = R.design || {};
     $("anDesign").innerHTML = `<div class="card"><div class="ch"><h2>글씨 · 배치</h2></div>${rows([["글씨체", esc(D.font)], ["자막", esc(D.caption)], ["배치", esc(D.layout)], ["색", (D.colors || []).map(c => `<span class="sw" style="background:${esc(c)}" title="${esc(c)}"></span>`).join("")]])}</div>
       <div class="two"><div class="card"><div class="ch"><h2>가져올 것</h2><span class="chip g">${(D.take || []).length}</span></div><div class="cb">${ul(D.take)}</div></div><div class="card"><div class="ch"><h2>뺄 것</h2><span class="chip r">${(D.drop || []).length}</span></div><div class="cb">${ul(D.drop)}</div></div></div>`;
@@ -443,8 +487,8 @@ async function drawAnalysis() {
 // 글자를 고치면 미리보기에 바로 보이고, 잠시 뒤 저장되면서 그 표지의 실제 이미지를 다시 그려 보여 준다. 내려받기는 언제든 지금 글자 그대로.
 let TH_T = null, TH_CUR = 0;
 const thRead = () => [...document.querySelectorAll("#thMine .th")].map((el, i) => ({ ...(P.covers?.[i] || {}), band: el.querySelector("[data-f=band]").value, l1: el.querySelector("[data-f=l1]").value, l2: el.querySelector("[data-f=l2]").value }));
-const thBgUrl = () => { const v = $("thBg").value, f = v == "none" ? "" : v || (P.plan || []).map(p => p.media).find(m => m?.file && m.place == "bg" && /\.(jpe?g|png|webp)$/i.test(m.file))?.file; return f ? `/work/${P.id}/src/${encodeURIComponent(f)}` : ""; };
-async function thSave() { clearTimeout(TH_T); TH_T = null; if (!P) return; P.covers = thRead(); P.cover = P.covers[TH_CUR] || P.covers[0]; P.coverBg = $("thBg").value; P.coverFiles = [];
+const thBgUrl = () => { const v = $("thBg").value; if (!v && P.layout?.type == "panel" && P.layout.bg && (P.coverFiles || []).some(Boolean)) return `/work/${P.id}/out/cover_bg.jpg`; const f = v == "none" ? "" : v || (P.plan || []).map(p => p.media).find(m => m?.file && m.place == "bg" && /\.(jpe?g|png|webp)$/i.test(m.file))?.file || (v ? "" : (P.sources || []).find(x => /\.(jpe?g|png|webp)$/i.test(x))); return f ? `/work/${P.id}/src/${encodeURIComponent(f)}` : ""; };
+async function thSave() { clearTimeout(TH_T); TH_T = null; if (!P) return; P.covers = thRead(); P.cover = P.covers[TH_CUR] || P.covers[0]; P.coverBg = $("thBg").value; { const keep = P.coverFiles || []; P.coverFiles = P.covers.map((_, i) => TH_ALL || TH_Q.has(i) ? null : keep[i] || null); }
   try { await api("/api/update", { id: P.id, covers: P.covers, cover: TH_CUR, coverBg: P.coverBg }); } catch (e) { toast(e.message); return; }
   const todo = TH_ALL ? P.covers.map((_, i) => i) : [...TH_Q]; TH_ALL = false; TH_Q.clear(); for (const i of todo) await thReal(i); }
 // 실제 이미지(영상 표지와 같은 그림)를 그려 카드에 올린다. 그리는 사이 글자가 또 바뀌었으면 버린다.
@@ -452,19 +496,18 @@ let TH_Q = new Set(), TH_ALL = false; const TH_V = {};
 async function thReal(i) { const el = document.querySelectorAll("#thMine .th")[i]; if (!el || !P.covers?.[i]) return null; const v = TH_V[i] = (TH_V[i] || 0) + 1; el.classList.add("busy");
   try { const r = await api("/api/thumb1", { id: P.id, i }); if (TH_V[i] != v) return null; P.coverFiles = P.coverFiles || []; P.coverFiles[i] = r.file;
     const im = el.querySelector(".real"); im.src = r.file; im.hidden = false; return r.file; } catch (e) { toast(e.message, 4000); return null; } finally { if (TH_V[i] == v) el.classList.remove("busy"); } }
-async function thDown(i) { if (TH_T) { TH_Q.add(i); await thSave(); } const f = (!TH_Q.has(i) && !document.querySelectorAll("#thMine .th")[i]?.querySelector(".real").hidden && P.coverFiles?.[i]) || await thReal(i); if (!f) return;
-  const a = document.createElement("a"); a.href = f; a.download = `thumbnail_${i + 1}.jpg`; document.body.appendChild(a); a.click(); a.remove(); }
+async function thDown(i) { if (TH_T) { TH_Q.add(i); await thSave(); } const f = (!TH_Q.has(i) && !document.querySelectorAll("#thMine .th")[i]?.querySelector(".real").hidden && P.coverFiles?.[i]) || await thReal(i); if (f) await saveFile("cover", i); }
 function thEdit(i) { const el = document.querySelectorAll("#thMine .th")[i], g = f => el.querySelector(`[data-f=${f}]`).value;
   el.querySelector(".pv i").textContent = g("band"); el.querySelector(".pv i").hidden = !g("band"); el.querySelector(".pv b").textContent = g("l1"); el.querySelector(".pv .l2").textContent = g("l2");
   el.querySelector(".real").hidden = true; TH_V[i] = (TH_V[i] || 0) + 1; TH_Q.add(i); clearTimeout(TH_T); TH_T = setTimeout(thSave, 700); }
 function thDirty() { document.querySelectorAll("#thMine .pv").forEach(p => p.style.backgroundImage = thBgUrl() ? `url("${thBgUrl()}")` : "none"); document.querySelectorAll("#thMine .real").forEach(x => x.hidden = true); TH_ALL = true; clearTimeout(TH_T); TH_T = setTimeout(thSave, 300); }
 function thAdd() { P.covers = [...thRead(), { band: "", l1: "", l2: "", type: "직접" }]; drawThumb(); thSave(); }
-function thDel(i) { const c = thRead(); c.splice(i, 1); P.covers = c; if (TH_CUR >= c.length) TH_CUR = 0; drawThumb(); thSave(); }
-function thPick(i) { TH_CUR = i; document.querySelectorAll("#thMine .th").forEach((el, k) => { el.classList.toggle("on", k == i); el.querySelector(".sel").hidden = k != i; }); thSave(); }
-async function rewriteCovers() { if (!P) return; try { await api("/api/covers", { id: P.id }); } catch (e) { return toast(e.message, 4000); } showJob({ logs: ["표지 문구 다시 쓰는 중…"] }); poll(P.id); }
+function thDel(i) { const c = thRead(); c.splice(i, 1); P.covers = c; (P.coverFiles || []).splice(i, 1); if (i < TH_CUR) TH_CUR--; if (TH_CUR >= c.length) TH_CUR = 0; drawThumb(); thSave(); }
+function thPick(i) { TH_CUR = i; document.querySelectorAll("#thMine .th").forEach((el, k) => { el.classList.toggle("on", k == i); el.querySelector(".pick").hidden = k != i; }); thSave(); }
+async function rewriteCovers() { if (!P) return; try { await api("/api/covers", { id: P.id }); } catch (e) { return toast(e.message, 4000); } showJob({ step: "covers", logs: ["표지 문구 다시 쓰는 중…"] }); poll(P.id); }
 async function makeThumbs() { if (!P) return; const covers = thRead(); if (!covers.some(c => c.l1 || c.l2)) return toast("문구 없음"); clearTimeout(TH_T);
   try { await api("/api/thumbs", { id: P.id, covers, bg: $("thBg").value, cover: TH_CUR }); } catch (e) { return toast(e.message, 4000); }
-  showJob({ logs: ["썸네일 시작"] }); poll(P.id); }
+  showJob({ step: "thumbs", logs: ["썸네일 시작"] }); poll(P.id); }
 function drawThumb() {
   $("thRef").innerHTML = ""; $("thMine").innerHTML = ""; $("thBg").innerHTML = "";
   if (!P) return; const refs = refKeys(), th = PROFILES.find(x => x.id == P.profile)?.theme || {};
@@ -473,25 +516,29 @@ function drawThumb() {
     return `<div class="card"><div class="ch"><h2>레퍼런스${refs.length > 1 ? " " + k.toUpperCase() : ""}</h2><span class="chip">${esc(V.who || "")}</span></div><div class="cb thref"><img src="${V.coverRef || V.frames + "/01.jpg"}" alt="">${T ? `<div>${rows([["문구", esc(T.text)], ["배치", esc(T.layout)], ["공식", esc(T.formula)], ["가져올 것", ul(T.take)], ["뺄 것", ul(T.drop)]])}</div>` : ""}</div></div>`; }).join("");
   const list = P.covers || (P.cover ? [P.cover] : []); TH_CUR = Math.max(0, list.findIndex(c => c.l1 == P.cover?.l1 && c.l2 == P.cover?.l2));
   const bg = thBgUrl();
-  $("thMine").style.cssText = `--pbg:${th.bg || "#0b0d12"};--pac:${th.accent || "#ffd60a"};--pink:${th.ink || "#fff"}`;
-  $("thMine").innerHTML = list.map((c, i) => `<div class="card th${i == TH_CUR ? " on" : ""}"><button class="thimg" onclick="thPick(${i})"><div class="pv" style="background-image:${bg ? `url('${bg}')` : "none"}"><i${c.band ? "" : " hidden"}>${esc(c.band || "")}</i><b>${esc(c.l1 || "")}</b><b class="l2">${esc(c.l2 || "")}</b></div><img class="real" alt=""${P.coverFiles?.[i] ? ` src="${P.coverFiles[i]}"` : " hidden"}></button>
-      <div class="cb"><div class="chips" style="flex-wrap:nowrap">${c.type ? `<span class="chip b">${esc(c.type)}</span>` : ""}<span class="chip g sel"${i == TH_CUR ? "" : " hidden"}>선택</span><div class="grow"></div><button class="ib s" title="내려받기" onclick="thDown(${i})">${ms("download")}</button><button class="ib s" title="삭제" onclick="thDel(${i})">${ms("close")}</button></div>
+  $("thMine").style.cssText = `--pbg:${th.bg || "#0b0d12"};--pac:${(P.layout?.type == "panel" && P.layout.colors?.title) || th.accent || "#ffd60a"};--pink:${th.ink || "#fff"}`;
+  $("thMine").innerHTML = list.map((c, i) => `<div class="card th${i == TH_CUR ? " on" : ""}"><button class="thimg" onclick="thPick(${i})"><div class="pv${P.layout?.type == "panel" ? " pn" : ""}" style="background-image:${bg ? `url('${bg}')` : "none"}"><i${c.band ? "" : " hidden"}>${esc(c.band || "")}</i><b>${esc(c.l1 || "")}</b><b class="l2">${esc(c.l2 || "")}</b></div><img class="real" alt=""${P.coverFiles?.[i] ? ` src="${P.coverFiles[i]}"` : " hidden"}><span class="cover-busy">준비 중</span></button>
+      <div class="cb"><div class="thact">${c.type ? `<span class="chip b" title="${esc(c.type)}">${esc(c.type)}</span>` : ""}<span class="chip g pick"${i == TH_CUR ? "" : " hidden"}>선택</span><div class="grow"></div><button class="ib s dl" title="내려받기" onclick="thDown(${i})">${ms("download")}</button><button class="ib s" title="삭제" onclick="thDel(${i})">${ms("close")}</button></div>
       <input class="in" data-f="band" value="${esc(c.band || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l1" value="${esc(c.l1 || "")}" oninput="thEdit(${i})"><input class="in b" data-f="l2" value="${esc(c.l2 || "")}" oninput="thEdit(${i})">
       ${c.why ? `<small>${esc(c.why)}</small>` : ""}${c.from ? `<small class="from">${esc(c.from)}</small>` : ""}</div></div>`).join("") || '<div class="empty">없음</div>';
-}
-
+  thFill(); }
+// 아직 그려지지 않은 표지는 썸네일 화면이 열려 있을 때 차례로 그린다
+let TH_FILL = false;
+async function thFill() { if (TH_FILL || ROUTE != "thumb" || JOB || !P) return; TH_FILL = true; const id = P.id;
+  try { for (let i = 0; i < (P.covers || []).length; i++) { if (P?.id != id || JOB || ROUTE != "thumb") break; if (!P.coverFiles?.[i] && (P.covers[i].l1 || P.covers[i].l2)) if (!await thReal(i)) break; } } finally { TH_FILL = false; } }
 
 // ── 목소리 ──
 let VOICES = null, VC_AUDIO = null;
 const vcNow = () => VOICES?.voices.find(v => v.id == (P?.voice || VOICES.default)) || VOICES?.voices[0];
 async function drawVoice() { if (!VOICES) { try { VOICES = await api("/api/voices"); } catch (e) { VOICES = { voices: [] }; } }
   const v = vcNow(); $("vcSel").innerHTML = opt(VOICES.voices.map(x => [x.id, x.name + (x.id == VOICES.default ? " · 기본" : "")]), v?.id || "");
+  $("vcPlay").hidden = !v; if (!v) $("vcSel").innerHTML = opt([["", "등록된 목소리 없음"]], "");
   $("vcFormat").innerHTML = opt([["solo", "한 사람"], ["dialog", "2인 대화"]], P?.format || "solo");
   $("vcSpeed").hidden = v?.engine == "google"; $("vcSpeed").innerHTML = opt([0.9, 1, 1.05, 1.1, 1.15, 1.2, 1.3].map(x => [String(x), x + "배"]), String(P?.speed || v?.speed || 1.1));
   }
 async function saveVoice() { const id = $("vcSel").value, ch = id != (P.voice || VOICES.default); P.voice = id == VOICES.default ? "" : id;
   if (ch) { P.speed = undefined; } else P.speed = +$("vcSpeed").value;
   try { await api("/api/update", { id: P.id, voice: P.voice, speed: P.speed ?? null }); toast("저장됨"); } catch (e) { toast(e.message); } drawVoice(); }
-function playVoice() { const v = vcNow(); if (!v) return; if (!v.sample && !v.ref) return toast("견본 없음"); if (VC_AUDIO) { VC_AUDIO.pause(); const same = VC_AUDIO._id == v.id; VC_AUDIO = null; if (same) return; }
-  VC_AUDIO = new Audio(v.sample || v.ref); VC_AUDIO._id = v.id; VC_AUDIO.onended = () => VC_AUDIO = null; VC_AUDIO.play(); }
+function playVoice() { const v = vcNow(); if (!v) return; if (VC_AUDIO) { VC_AUDIO.pause(); const same = VC_AUDIO._id == v.id; VC_AUDIO = null; if (same) return; }
+  VC_AUDIO = new Audio(v.sample || v.ref); VC_AUDIO._id = v.id; VC_AUDIO.onended = () => VC_AUDIO = null; VC_AUDIO.play().catch(() => { VC_AUDIO = null; toast("재생 실패"); }); }
 async function saveFormat() { P.format = $("vcFormat").value; try { await api("/api/update", { id: P.id, format: P.format }); toast("저장됨 · 다음 기획부터"); } catch (e) { toast(e.message); } }

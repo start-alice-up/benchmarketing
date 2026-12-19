@@ -360,7 +360,14 @@
    "⑥ 마무리 — 고정댓글·팔로우·광고",
    "⑥ 마무리 안내",
    "챗GPT 개인정보 설정",
-   "⑧ 고정댓글 → 팔로우 → 광고"
+   "⑧ 고정댓글 → 팔로우 → 광고",
+   "카톡 실수 막는 기능 3가지",
+   "② 예고",
+   "⑤ 둘째 방법",
+   "⑧ 행동 유도",
+   "⑧ 광고",
+   "대본 규칙 시험",
+   "⑧ 마무리"
   ],
   "source": "자사 프로젝트 CodaiAdmin",
   "license": "자사 자료",
@@ -370,7 +377,9 @@
    "pmxrz270b",
    "pmxdlg001",
    "pmxsekbeu",
-   "pmxsonvmk"
+   "pmxsonvmk",
+   "pmxtrnd16",
+   "pmxttoc0v"
   ]
  },
  {
@@ -389,7 +398,8 @@
   "license": "Mixkit",
   "author": "Alejandro Magaña",
   "added": "2026-12-18",
-  "used": []
+  "used": [],
+  "url": "https://assets.mixkit.co/music/158/158.mp3"
  },
  {
   "id": "9c6a09ff69",
@@ -406,7 +416,8 @@
   "license": "Mixkit",
   "author": "Michael Ramir C.",
   "added": "2026-12-18",
-  "used": []
+  "used": [],
+  "url": "https://assets.mixkit.co/music/1164/1164.mp3"
  },
  {
   "id": "4bdb98db8f",
@@ -423,7 +434,8 @@
   "license": "Mixkit",
   "author": "Arulo",
   "added": "2026-12-18",
-  "used": []
+  "used": [],
+  "url": "https://assets.mixkit.co/music/288/288.mp3"
  },
  {
   "id": "65a9b12d03",
@@ -441,7 +453,8 @@
   "license": "Mixkit",
   "author": "Michael Ramir C.",
   "added": "2026-12-18",
-  "used": []
+  "used": [],
+  "url": "https://assets.mixkit.co/music/1012/1012.mp3"
  },
  {
   "id": "fb44c850cc",
@@ -460,7 +473,8 @@
   "added": "2026-12-18",
   "used": [
    "pmxsekbeu"
-  ]
+  ],
+  "url": "https://assets.mixkit.co/music/1048/1048.mp3"
  },
  {
   "id": "cafdf0ef18",
@@ -477,7 +491,8 @@
   "license": "Mixkit",
   "author": "Arulo",
   "added": "2026-12-18",
-  "used": []
+  "used": [],
+  "url": "https://assets.mixkit.co/music/350/350.mp3"
  },
  {
   "id": "041731a6fd",
@@ -495,8 +510,11 @@
   "added": "2026-12-18",
   "used": [
    "pmxsekbeu",
-   "pmxsonvmk"
-  ]
+   "pmxsonvmk",
+   "pmxtrnd16",
+   "pmxttoc0v"
+  ],
+  "url": "https://assets.mixkit.co/active_storage/sfx/1490/1490-preview.mp3"
  },
  {
   "id": "0224fceee8",
@@ -512,7 +530,8 @@
   "license": "Mixkit",
   "author": "Mixkit",
   "added": "2026-12-18",
-  "used": []
+  "used": [],
+  "url": "https://assets.mixkit.co/active_storage/sfx/1489/1489-preview.mp3"
  },
  {
   "id": "dbcd9bc53a",
@@ -530,8 +549,11 @@
   "added": "2026-12-18",
   "used": [
    "pmxsekbeu",
-   "pmxsonvmk"
-  ]
+   "pmxsonvmk",
+   "pmxtrnd16",
+   "pmxttoc0v"
+  ],
+  "url": "https://assets.mixkit.co/active_storage/sfx/3005/3005-preview.mp3"
  },
  {
   "id": "b6de595782",
@@ -546,7 +568,8 @@
   "license": "Mixkit",
   "author": "Mixkit",
   "added": "2026-12-18",
-  "used": []
+  "used": [],
+  "url": "https://assets.mixkit.co/active_storage/sfx/2356/2356-preview.mp3"
  },
  {
   "id": "1d23c0c004",
@@ -564,8 +587,11 @@
   "added": "2026-12-18",
   "used": [
    "pmxsekbeu",
-   "pmxsonvmk"
-  ]
+   "pmxsonvmk",
+   "pmxtrnd16",
+   "pmxttoc0v"
+  ],
+  "url": "https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3"
  },
  {
   "id": "84c6e331f0",
@@ -580,7 +606,8 @@
   "license": "Mixkit",
   "author": "Mixkit",
   "added": "2026-12-18",
-  "used": []
+  "used": [],
+  "url": "https://assets.mixkit.co/active_storage/sfx/1109/1109-preview.mp3"
  },
  {
   "id": "fc88dd9154",
@@ -598,8 +625,11 @@
   "added": "2026-12-18",
   "used": [
    "pmxsekbeu",
-   "pmxsonvmk"
-  ]
+   "pmxsonvmk",
+   "pmxtrnd16",
+   "pmxttoc0v"
+  ],
+  "url": "https://assets.mixkit.co/active_storage/sfx/2867/2867-preview.mp3"
  },
  {
   "id": "cf34b41404",
@@ -614,7 +644,8 @@
   "license": "Mixkit",
   "author": "Mixkit",
   "added": "2026-12-18",
-  "used": []
+  "used": [],
+  "url": "https://assets.mixkit.co/active_storage/sfx/2870/2870-preview.mp3"
  },
  {
   "id": "cc63c9e486",
@@ -635,7 +666,8 @@
   "used": [
    "pmxsekbeu",
    "pmxsonvmk"
-  ]
+  ],
+  "url": "https://videos.pexels.com/video-files/8814493/8814493-hd_1080_1920_25fps.mp4"
  },
  {
   "id": "6af6b24419",
@@ -670,6 +702,117 @@
   "added": "2026-12-18",
   "used": [
    "pmxsonvmk"
+  ]
+ },
+ {
+  "id": "fb681f15f5",
+  "file": "video/fb681f15f5_talk_woman_podcast_a.mp4",
+  "kind": "video",
+  "tags": [
+   "사람 말하는 인물 여성 카메라 정면 헤드폰 role:person",
+   "카톡 실수 막는 기능 3가지",
+   "③ 집중 유도",
+   "대본 규칙 시험",
+   "① 훅"
+  ],
+  "source": "https://www.pexels.com/video/8135208/",
+  "license": "Pexels",
+  "author": "",
+  "added": "2026-12-19",
+  "used": [
+   "pmxtrnd16",
+   "pmxttoc0v"
+  ],
+  "url": "https://videos.pexels.com/video-files/8135208/8135208-hd_1080_1920_25fps.mp4"
+ },
+ {
+  "id": "b28926cd78",
+  "file": "video/b28926cd78_talk_woman_podcast_b.mp4",
+  "kind": "video",
+  "tags": [
+   "사람 말하는 인물 여성 카메라 클로즈업 헤드폰 role:person 같은인물",
+   "카톡 실수 막는 기능 3가지",
+   "⑦ 정리",
+   "대본 규칙 시험",
+   "③ 예고·붙잡기"
+  ],
+  "source": "https://www.pexels.com/video/8135207/",
+  "license": "Pexels",
+  "author": "",
+  "added": "2026-12-19",
+  "used": [
+   "pmxtrnd16",
+   "pmxttoc0v"
+  ],
+  "url": "https://videos.pexels.com/video-files/8135207/8135207-hd_1080_1920_25fps.mp4"
+ },
+ {
+  "id": "6cffa776da",
+  "file": "video/6cffa776da_phone_typing_dark.mp4",
+  "kind": "video",
+  "tags": [
+   "휴대폰 손 메시지 입력 밤",
+   "카톡 실수 막는 기능 3가지",
+   "① 훅",
+   "⑥ 셋째 방법",
+   "① 후킹",
+   "⑤ 둘째 수정",
+   "대본 규칙 시험",
+   "④ 첫째 방법 시연",
+   "⑦ 셋째 방법"
+  ],
+  "source": "https://www.pexels.com/video/9898435/",
+  "license": "Pexels",
+  "author": "",
+  "added": "2026-12-19",
+  "used": [
+   "pmxtrnd16",
+   "pmxttoc0v"
+  ],
+  "url": "https://videos.pexels.com/video-files/9898435/9898435-uhd_2160_4096_25fps.mp4"
+ },
+ {
+  "id": "cd28a18381",
+  "file": "video/cd28a18381_woman_bed_phone.mp4",
+  "kind": "video",
+  "tags": [
+   "침대 밤 휴대폰 여성",
+   "카톡 실수 막는 기능 3가지",
+   "④ 첫째 방법",
+   "④ 첫째 조용히 보내기",
+   "대본 규칙 시험",
+   "⑤ 결과 확인"
+  ],
+  "source": "https://www.pexels.com/video/7593904/",
+  "license": "Pexels",
+  "author": "",
+  "added": "2026-12-19",
+  "used": [
+   "pmxtrnd16",
+   "pmxttoc0v"
+  ],
+  "url": "https://videos.pexels.com/video-files/7593904/7593904-uhd_2160_3840_24fps.mp4"
+ },
+ {
+  "id": "ca661020e4",
+  "file": "logo/ca661020e4_icon_kakaotalk.svg",
+  "kind": "logo",
+  "tags": [
+   "카카오톡",
+   "카톡",
+   "KakaoTalk",
+   "로고",
+   "아이콘",
+   "대본 규칙 시험",
+   "② 받는 것",
+   "⑥ 둘째 방법"
+  ],
+  "source": "https://simpleicons.org/?q=kakaotalk",
+  "license": "CC0",
+  "author": "",
+  "added": "2026-12-19",
+  "used": [
+   "pmxttoc0v"
   ]
  }
 ]

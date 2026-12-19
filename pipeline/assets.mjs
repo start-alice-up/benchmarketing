@@ -32,7 +32,7 @@ export function add(file, meta = {}) {
     mkdirSync(path.join(ASSETS, kind), { recursive: true }); copyFileSync(file, path.join(ASSETS, rel));
     a = { id, file: rel, kind, tags: [], source: meta.source || "", license: meta.license || "확인 필요", author: meta.author || "", added: new Date().toISOString().slice(0, 10), used: [] }; all.push(a); }
   a.tags = [...new Set([...(a.tags || []), ...(meta.tags || [])])];
-  for (const k of ["source", "license", "author"]) if (meta[k]) a[k] = meta[k];
+  for (const k of ["source", "license", "author", "url"]) if (meta[k]) a[k] = meta[k];
   if (meta.project && !a.used.includes(meta.project)) a.used.push(meta.project);
   save(all); return a;
 }

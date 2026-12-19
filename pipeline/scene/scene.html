@@ -86,11 +86,19 @@ html,body{margin:0;background:#000}
 .pt b{display:block;font-weight:900;font-size:92px;line-height:1.2;letter-spacing:-3.5px;color:#fff;white-space:nowrap;transform:skewX(-4deg)}.pt b.l2{color:var(--b1)}
 .pc{position:absolute;left:44px;right:44px;top:640px;background:#fff;color:#16181d;border-radius:22px;padding:30px 44px 34px;display:none;box-shadow:0 14px 40px #0008}
 .pc.on{display:block}.pc small{display:block;font-size:34px;font-weight:500;color:#8a9099;margin-bottom:8px}
-.pc .r{display:flex;align-items:center;gap:18px;padding:17px 0;font-size:50px;font-weight:600;letter-spacing:-1.2px;white-space:nowrap}.pc .r+.r{border-top:2px solid #eceef1}
-.pc .r.hi{font-weight:800}.pc .r.hi::after{content:"";flex:none;width:44px;height:44px;border:5px solid #16181d;border-radius:50%;margin-left:6px}
+.pc .r{display:flex;align-items:center;gap:18px;padding:17px 0;font-size:50px;font-weight:600;letter-spacing:-1.2px;white-space:nowrap}
+.pc .r{position:relative}.pc .r.hi{font-weight:800}
+/* 줄 앞 동그라미: 말한 줄까지 칠하고 선으로 잇는다 */
+.pc .r i{flex:none;width:44px;height:44px;border:4px solid #c9ced6;border-radius:50%;background:#fff;position:relative;z-index:1}
+.pc .r.done i{background:var(--b2);border-color:var(--b2)}.pc .r.done i::after{content:"";position:absolute;left:11px;top:4px;width:9px;height:18px;border:solid #fff;border-width:0 5px 5px 0;transform:rotate(42deg)}
+.pc .r+.r::before{content:"";position:absolute;left:20px;bottom:50%;height:100%;width:4px;background:#dfe3e8}.pc .r+.r.done::before{background:var(--b2)}
+.pc .r:not(.done){color:#8a9099}
+.pt img{position:absolute;left:50%;top:-74px;width:124px;height:124px;margin-left:-62px;object-fit:contain;filter:drop-shadow(0 6px 10px #0008)}.pt.ic{padding-top:62px}
 .pc .r em{font-style:normal;margin-left:auto;font-size:38px;font-weight:700;color:#fff;background:var(--b2);border-radius:8px;padding:4px 16px}
 #stage.board.panel:not(.adnow) #cap{top:1236px;left:60px;right:60px;text-align:center;font-size:64px;font-weight:700}
 #stage.board.panel:not(.adnow) #cap span{background:none;padding:0;-webkit-text-stroke:9px #111;paint-order:stroke fill;text-shadow:0 4px 10px #000a}
+/* 고정판·제목판에서 캐릭터: 자막 아래에 선다. 광고 화면에서는 숨긴다 */
+#stage.board.chars #chars{top:1350px;height:330px}#stage.board.chars.adnow #chars{display:none}#stage.board.panel.chars:not(.adnow) #cap{top:1210px}
 #stage.cover.board.panel .pt{top:300px}#stage.cover.board.panel .pt b{font-size:104px}
 </style></head>
 <body><div id="stage"><div id="bg"><img id="bgi" alt=""></div><div id="dim"></div>
@@ -126,8 +134,8 @@ function build(s) {
 // 고정판 만들기: 제목의 <mark>…</mark>는 강조색
 const bmark = s => esc(s).replace(/&lt;mark&gt;/g, "<mark>").replace(/&lt;\/mark&gt;/g, "</mark>");
 function buildBoard(B) { const st = $("stage").style; st.setProperty("--b1", B.colors?.title || "#FFE600"); st.setProperty("--b2", B.colors?.mark || "#E3241B");
-  if (B.type == "panel") { $("board").innerHTML = `<div class="pt"><b>${esc(B.title || "")}</b>${B.title2 ? `<b class="l2">${esc(B.title2)}</b>` : ""}</div>`
-      + (B.cards || []).map(c => `<div class="pc" data-s="${c.s ?? 1e9}" data-e="${c.e ?? 1e9}">${c.title ? `<small>${esc(c.title)}</small>` : ""}${(c.rows || []).map((r, k) => `<div class="r${k == c.hi ? " hi" : ""}">${esc(r)}${k == c.hi && c.tag ? `<em>${esc(c.tag)}</em>` : ""}</div>`).join("")}</div>`).join("");
+  if (B.type == "panel") { $("board").innerHTML = `<div class="pt${B.icon ? " ic" : ""}">${B.icon ? `<img src="${esc(B.icon)}" alt="">` : ""}<b>${esc(B.title || "")}</b>${B.title2 ? `<b class="l2">${esc(B.title2)}</b>` : ""}</div>`
+      + (B.cards || []).map(c => `<div class="pc" data-s="${c.s ?? 1e9}" data-e="${c.e ?? 1e9}">${c.title ? `<small>${esc(c.title)}</small>` : ""}${(c.rows || []).map((r, k) => `<div class="r${k == c.hi ? " hi" : ""}" data-t="${c.at?.[k] ?? 0}"><i></i>${esc(r)}${k == c.hi && c.tag ? `<em>${esc(c.tag)}</em>` : ""}</div>`).join("")}</div>`).join("");
     const fitP = () => { document.querySelectorAll(".pt b").forEach(t => { t.style.fontSize = ""; let f = parseFloat(getComputedStyle(t).fontSize); const max = t.parentElement.clientWidth - 48; while (t.scrollWidth > max && f > 50) { f -= 3; t.style.fontSize = f + "px"; } });
       const pb = document.querySelector(".pt").getBoundingClientRect().bottom; document.querySelectorAll(".pc").forEach(c => { c.style.top = (pb + 44) + "px"; c.querySelectorAll(".r").forEach(r => { r.style.fontSize = ""; let g = 50; while (r.scrollWidth > r.clientWidth && g > 30) { g -= 2; r.style.fontSize = g + "px"; } }); }); };
     requestAnimationFrame(fitP); setTimeout(fitP, 60); window.fitBoard = fitP; return; }
@@ -166,10 +174,10 @@ window.seek = async t => { if (!D) return;
   // 고정판: 배경은 가장 최근의 배경 사진을 이어 쓰고(로고 장면에서도 비지 않게), 목록은 말한 만큼 채운다
   let m2 = m, u2 = u; if (D.board && !(m && (m.place == "bg" || m.place == "full"))) { for (let i = cur; i >= 0 && m2 == m; i--) if (D.scenes[i].media?.place == "bg") { m2 = D.scenes[i].media; u2 = t - D.scenes[i].start; } if (m2 == m) { const f = D.scenes.find(s => s.media?.place == "bg"); if (f) { m2 = f.media; u2 = 0; } } }
   // 사람이 말하는 배경 영상: 영상 내내 한 클립을 이어서(끝나면 처음부터) 깐다
-  if (D.board?.bg && !D.cover) { const b = D.board.bg; m2 = { type: "video", place: "bg", dir: b.dir, n: b.n, fps: b.fps, motion: "none" }; u2 = (Math.floor(t * b.fps) % b.n) / b.fps; }
+  if (D.board?.bg && !D.cover) { const h = (D.board.shots || []).find(x => x.clip && t >= x.s && t < x.e), b = h ? h.clip : D.board.bg, bt = h ? h.clip.from + t - h.s : t; m2 = { type: "video", place: "bg", dir: b.dir, n: b.n, fps: b.fps, motion: "none" }; u2 = (Math.floor(bt * b.fps + 1e-6) % b.n) / b.fps; }
   if (D.board) { $("stage").classList.toggle("adnow", !D.cover && S.scene == "cta" && !!D.board.adLast && t >= (D.board.adAt ?? S.start)); const rows = [...document.querySelectorAll(".bl div")]; let last = -1; rows.forEach((d, i) => { const on = !D.cover && t >= +d.dataset.t; d.classList.toggle("on", on); if (on) last = i; }); rows.forEach((d, i) => d.classList.toggle("cur", i == last));
     const be = document.querySelector(".be"); if (be) be.classList.toggle("on", !D.cover && t >= +be.dataset.t);
-    let anyCard = false; document.querySelectorAll(".pc").forEach(c => { const on = !D.cover && t >= +c.dataset.s && t < +c.dataset.e; c.classList.toggle("on", on); anyCard = anyCard || on; }); $("stage").classList.toggle("card", anyCard); }
+    let anyCard = false; document.querySelectorAll(".pc").forEach(c => { const on = !D.cover && t >= +c.dataset.s && t < +c.dataset.e; c.classList.toggle("on", on); anyCard = anyCard || on; if (on) c.querySelectorAll(".r").forEach(r => r.classList.toggle("done", t >= +r.dataset.t)); }); $("stage").classList.toggle("card", anyCard); }
   const bgi = $("bgi"), bgOn = m2 && (m2.place == "bg" || m2.place == "full") && !($("stage").classList.contains("adnow"));
   bgi.style.display = bgOn ? "block" : "none"; $("dim").className = bgOn ? (m2.place == "full" ? "full" : "on") : "";
   if (bgOn) { jobs.push(setImg(bgi, frameUrl(m2, u2))); bgi.style.transform = D.board ? "" : motion(m2.motion, k); }
@@ -193,7 +201,7 @@ window.seek = async t => { if (!D) return;
   const cap = $("cap");
   if (D.cover || !W.length || t > W.at(-1).e + 0.4) cap.innerHTML = "";
   else { // 쉬는 곳(문장 끝)에서 끊고, 한 줄에 네 낱말까지
-    if (!S.groups) { S.groups = []; let g = null; W.forEach((w, i) => { if (!g || g.length >= 4 || w.s - W[i - 1].e > 0.18) S.groups.push(g = []); g.push(w); }); }
+    if (!S.groups) { S.groups = []; let g = null; W.forEach((w, i) => { if (!g || g.length >= 4 || w.s - W[i - 1].e > 0.18 || /,$/.test(W[i - 1].w)) S.groups.push(g = []); g.push(w); }); }
     const g = S.groups.find(x => t < x.at(-1).e + 0.12) || S.groups.at(-1);
     const txt = g.map(w => w.w).join(" "), bare = x => x.replace(/[\s.,!?'"·~]/g, ""), hl = (S.marks || []).some(m => bare(m).length > 1 && (bare(txt).includes(bare(m)) || bare(m).includes(bare(txt))));
     cap.innerHTML = t < g[0].s - 0.25 ? "" : `<span${g[0].q ? ' class="q"' : hl ? ' class="hl"' : ""}>${esc(txt)}</span>`; }

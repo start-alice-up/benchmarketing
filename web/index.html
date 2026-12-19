@@ -25,6 +25,7 @@
   <div class="grow"></div>
   <div class="job" id="job" hidden><span id="jobText"></span></div>
   <span class="chip" id="stChip" hidden></span>
+  <button class="btn lgb" id="logBtn" hidden onclick="toggleLog()"><span translate="no" class="notranslate ms">forum</span>기록<i id="logN" hidden></i></button>
   <div class="more">
     <button class="ib" id="moreBtn" title="더보기" onclick="toggleMore()"><span translate="no" class="notranslate ms">more_vert</span></button>
     <div class="menu right" id="moreMenu" hidden>
@@ -39,13 +40,13 @@
 
 <nav id="nav">
   <a href="#home" data-r="home"><span translate="no" class="notranslate ms">home</span><em>홈</em></a>
-  <a href="#source" data-r="source"><span translate="no" class="notranslate ms">add_link</span><em>소재</em></a>
-  <a href="#analysis" data-r="analysis"><span translate="no" class="notranslate ms">frame_inspect</span><em>분석</em></a>
-  <a href="#plan" data-r="plan"><span translate="no" class="notranslate ms">article</span><em>기획</em></a>
-  <a href="#thumb" data-r="thumb"><span translate="no" class="notranslate ms">image</span><em>썸네일</em></a>
-  <a href="#result" data-r="result"><span translate="no" class="notranslate ms">smart_display</span><em>결과</em></a>
-  <a href="#report" data-r="report"><span translate="no" class="notranslate ms">bar_chart</span><em>보고서</em></a>
-  <a href="#publish" data-r="publish"><span translate="no" class="notranslate ms">campaign</span><em>게시</em></a>
+  <a class="st" href="#source" data-r="source"><span translate="no" class="notranslate ms">add_link</span><em>소재</em></a>
+  <a class="st" href="#analysis" data-r="analysis"><span translate="no" class="notranslate ms">frame_inspect</span><em>분석</em></a>
+  <a class="st" href="#plan" data-r="plan"><span translate="no" class="notranslate ms">article</span><em>기획</em></a>
+  <a class="st" href="#thumb" data-r="thumb"><span translate="no" class="notranslate ms">image</span><em>썸네일</em></a>
+  <a class="st" href="#result" data-r="result"><span translate="no" class="notranslate ms">smart_display</span><em>결과</em></a>
+  <a class="st" href="#report" data-r="report"><span translate="no" class="notranslate ms">bar_chart</span><em>보고서</em></a>
+  <a class="st" href="#publish" data-r="publish"><span translate="no" class="notranslate ms">campaign</span><em>게시</em></a>
   <span class="sp"></span>
   <a href="#admin" data-r="admin"><span translate="no" class="notranslate ms">settings</span><em>관리</em></a>
 </nav>
@@ -144,7 +145,7 @@
       <div id="unv"></div>
       <div id="hook"></div>
       <div class="card"><div class="ch"><h2>캐릭터</h2><div id="cast" class="castrow"></div><div class="grow"></div><button class="btn text" onclick="openCharEd()"><span translate="no" class="notranslate ms">face</span>편집</button></div></div>
-      <div class="card"><div class="ch"><h2>목소리</h2><select class="in" id="vcFormat" style="width:120px" onchange="saveFormat()"></select><select class="in" id="vcSel" style="width:180px" onchange="saveVoice()"></select><select class="in" id="vcSpeed" style="width:96px" onchange="saveVoice()"></select><button class="ib" title="듣기" onclick="playVoice()"><span translate="no" class="notranslate ms">play_arrow</span></button></div></div>
+      <div class="card"><div class="ch"><h2>목소리</h2><select class="in" id="vcFormat" style="width:120px" onchange="saveFormat()"></select><select class="in" id="vcSel" style="width:180px" onchange="saveVoice()"></select><select class="in" id="vcSpeed" style="width:96px" onchange="saveVoice()"></select><button class="ib" id="vcPlay" title="듣기" onclick="playVoice()"><span translate="no" class="notranslate ms">play_arrow</span></button></div></div>
       <div class="card"><table class="tb plan" id="plan"></table></div>
     </div>
     <div data-tab="f10" hidden><div class="card"><table class="tb" id="f10"></table></div></div>
@@ -153,7 +154,7 @@
 
   <!-- 결과 -->
   <section class="page" id="p-result">
-    <div class="ph"><h1>결과</h1><div class="grow"></div><a class="btn" id="dlBtn" hidden download><span translate="no" class="notranslate ms">download</span>MP4</a></div>
+    <div class="ph"><h1>결과</h1><div class="grow"></div><button class="btn" id="dlBtn" hidden onclick="saveFile('video')"><span translate="no" class="notranslate ms">download</span>MP4</button></div>
     <div class="vids" id="result"></div>
     <div class="card" id="rsCard" hidden><div class="ch"><h2>대본</h2><div class="grow"></div><button class="btn" onclick="makeVideo()"><span translate="no" class="notranslate ms">refresh</span>다시 제작</button></div><div class="cb script" id="resScript"></div></div>
     <div class="card" id="tlCard" hidden><div class="ch"><h2>컷</h2></div><div class="cb" id="timeline"></div></div>
@@ -190,6 +191,13 @@
     </div>
   </section>
 </main>
+
+<!-- 기록: 클로드가 한 일, 사람이 고친 것, 부탁 -->
+<aside id="log" hidden>
+  <div class="lh"><h2>기록</h2><div class="grow"></div><button class="ib s" title="닫기" onclick="toggleLog(false)"><span translate="no" class="notranslate ms">close</span></button></div>
+  <div class="ll" id="logList"></div>
+  <div class="lf"><textarea class="in" id="logIn" rows="2" placeholder="클로드에게 부탁" onkeydown="if(event.key=='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendAsk()}"></textarea><button class="ib" title="보내기" onclick="sendAsk()"><span translate="no" class="notranslate ms">send</span></button></div>
+</aside>
 
 <!-- 캐릭터 편집 -->
 <div class="scrim" id="charEd" hidden><div class="dlg wide">

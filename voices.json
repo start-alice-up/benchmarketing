@@ -8,6 +8,14 @@
    "speed": 1.0
   },
   {
+   "id": "q-analyst-flow",
+   "name": "해설자 · 이어 말하기",
+   "engine": "qwen1",
+   "flow": true,
+   "speed": 1.0,
+   "ref": "q-analyst"
+  },
+  {
    "id": "q-host",
    "name": "진행자",
    "engine": "qwen1",

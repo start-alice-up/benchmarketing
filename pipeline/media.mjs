@@ -92,3 +92,12 @@ export async function analyzeVideo(file, dir, log = () => {}) {
     m: { dur, ncuts: cuts.length, avgCut: +(dur / cuts.length).toFixed(2), chars, cps: span > 1 ? +(chars / span).toFixed(1) : null, lufs: await lufs(file) },
   };
 }
+
+// 세로 화면에 맞춰 자르고, 제목판이 얼굴을 가리면 영상을 아래로 내린다(내려서 빈 위쪽은 영상 맨 윗줄을 늘여 채운다).
+// head = {top, chin}: 화면 높이를 1로 봤을 때 머리 위·턱 자리. 제목판 아래(610)까지 내리되 턱이 말자막(1236)에 닿지 않게
+export function fitBg(head) {
+  const fit = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1", top = +head?.top, chin = +head?.chin;
+  if (!(top >= 0 && chin > top && chin <= 1)) return fit;
+  const y = Math.round(Math.max(0, Math.min(610 - top * 1920, 1205 - chin * 1920, 640)) / 2) * 2; if (y < 8) return fit;
+  return `${fit},split[a][b];[a]crop=1080:8:0:0,scale=12:2:flags=area,scale=1080:${y}:flags=bicubic[t];[b]crop=1080:${1920 - y}:0:0[m];[t][m]vstack`;
+}

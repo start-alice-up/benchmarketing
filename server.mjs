@@ -5,7 +5,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { OWNER, ctx, me } from "./pipeline/who.mjs";
 import { cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { capcut } from "./pipeline/capcut.mjs";
+import * as J from "./pipeline/journal.mjs";
 import { agentPrompt } from "./pipeline/agent_prompt.mjs";
+import { spawnSync } from "node:child_process";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJ, writeJ } from "./pipeline/util.mjs";
@@ -53,34 +56,44 @@ function startJob(id, step, fn) {
   const u = me(), lane = step == "render" ? "gpu" : "ai";
   if (!u.admin && (busy.get(u.id) || 0) >= 1) throw new Error("진행 중인 작업이 끝난 뒤에 눌러 주세요");
   const jf = path.join(pdir(id), "job.json"), job = { state: "running", step, logs: [], error: null, started: Date.now() };
-  const log = m => { job.logs.push(m); writeJ(jf, job); console.log(`[${id}] ${m}`); };
+  const at = [], log = m => { job.logs.push(m); at.push(Math.round((Date.now() - job.started) / 1000)); writeJ(jf, job); console.log(`[${id}] ${m}`); };
+  J.note(pdir(id), { by: u.by || "claude", kind: "job", step, state: "start" });
+  const was = readJ(path.join(pdir(id), "project.json"));   // 이 단계가 바꾼 글을 기록에 남긴다
   running.add(id); busy.set(u.id, (busy.get(u.id) || 0) + 1); writeJ(jf, job);
   const ahead = act[lane] >= LIM[lane] ? waitq[lane].length + 1 : 0; if (ahead) log(`순서를 기다리는 중 · 앞에 ${ahead}건`);
   take(lane).then(() => { if (ahead) { job.started = Date.now(); log("시작"); } return fn(log).finally(() => give(lane)); }).then(() => { job.state = "done"; }, e => { job.state = "error"; job.error = e.message; console.error(e);
     const p = readJ(path.join(pdir(id), "project.json")); if (p && (step == "analyze" || step == "render")) { p.state = step == "analyze" ? "new" : "planned"; save(p); } })
-    .finally(() => { running.delete(id); busy.set(u.id, Math.max(0, (busy.get(u.id) || 1) - 1)); writeJ(jf, job); });
+    .finally(() => { running.delete(id); busy.set(u.id, Math.max(0, (busy.get(u.id) || 1) - 1)); writeJ(jf, job); try { J.record(pdir(id), "claude", J.diff(was, readJ(path.join(pdir(id), "project.json"))).filter(c => /^(대본|제목|설명|고정댓글|표지|고른 표지)/.test(c[0]))); } catch (e) { console.error(e); } J.note(pdir(id), { by: "system", kind: "job", step, state: job.state, sec: Math.round((Date.now() - job.started) / 1000), ...(job.error ? { text: String(job.error).slice(0, 300) } : {}) });
+      // 걸린 시간 기록: work/<id>/times.json = [{step, state, sec, steps:[[시작 초, 할 일]…]}]
+      const tf = path.join(pdir(id), "times.json"); writeJ(tf, [...(readJ(tf, []) || []), { step, state: job.state, date: new Date(job.started).toISOString(), sec: Math.round((Date.now() - job.started) / 1000), steps: job.logs.map((m, i) => [at[i], m]) }].slice(-30)); });
 }
 // 서버가 꺼졌다 켜지면 돌던 작업은 멈춘 것으로 표시
 for (const d of readdirSync(WORK)) { const jf = path.join(WORK, d, "job.json"), j = readJ(jf); if (j?.state == "running") { j.state = "error"; j.error = "서버가 다시 켜져서 멈췄어요. 다시 눌러 주세요."; writeJ(jf, j); } }
+
+// 표지 배경(인물 영상)과 글자판은 화면 틀에서 나온다. 틀이 아직 없으면 표지보다 먼저 정한다
+async function withLayout(id, log) { const q = load(id); if (q.layout || !(q.plan || []).length) return; const an = await import("./pipeline/analyze.mjs");
+  try { await an.layout(pdir(id), log); } catch (e) { log("화면 틀 정하기 실패: " + String(e.message || e).slice(-120)); } }
+// 이 PC의 다운로드 폴더(옮겨 둔 경우까지)
+let DL; const downloads = () => DL ??= (() => { try { const r = spawnSync("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path"], { encoding: "utf8", windowsHide: true, timeout: 15000 }).stdout.trim(); if (r && existsSync(r)) return r; } catch {} return path.join(homedir(), "Downloads"); })();
 
 const api = {
   "GET /api/projects": () => ({ projects: readdirSync(WORK).filter(okId).map(d => readJ(path.join(WORK, d, "project.json"))).filter(p => p && mine(p))
     .sort((a, b) => b.ts - a.ts).map(p => ({ id: p.id, name: p.name, sub: subOf(p), state: p.state, created: p.created, profile: p.profile, refs: (p.links || []).length,
       dur: Object.values(p.vids || {}).find(v => v.role == "out")?.dur || null, score: p.state == "done" ? p.score || null : null })) }),
-  "GET /api/project": q => { const p = load(q.id); return { project: { ...p, sub: subOf(p), rev: revOf(p) }, job: jobOf(q.id) }; },
+  "GET /api/project": q => { const p = load(q.id); const L = J.journal(pdir(q.id)); return { project: { ...p, sub: subOf(p), rev: revOf(p) }, job: jobOf(q.id), v: statSync(path.join(pdir(q.id), "project.json")).mtimeMs, log: L.items.at(-1)?.n || 0, logT: Math.max(0, ...L.items.slice(-5).map(x => x.done || x.t)) }; },
   "GET /api/prompt": q => ({ prompt: agentPrompt(load(q.id)) }),
   "GET /api/profiles": () => ({ profiles: profiles() }),
   "GET /api/voices": () => { const c = readJ(path.join(ROOT, "voices.json"), { list: [] }), d = id => path.join(ROOT, "voice", "voices", id);
     const txt = id => { try { return readFileSync(path.join(d(id), "ref.txt"), "utf8").trim(); } catch { return ""; } };
-    return { default: c.default, voices: (c.list || []).filter(v => v.engine == "google" || existsSync(path.join(d(v.ref || v.id), "ref.wav"))).map(v => ({ ...v, ref: v.engine == "google" ? null : `/voice/voices/${v.ref || v.id}/ref.wav`, text: txt(v.ref || v.id), sample: existsSync(path.join(ROOT, "voice", "samples", `voice_${v.id}.mp3`)) ? `/voice/samples/voice_${v.id}.mp3` : null })) }; },
+    return { default: c.default, voices: (c.list || []).filter(v => existsSync(path.join(d(v.ref || v.id), "ref.wav")) || existsSync(path.join(ROOT, "voice", "samples", `voice_${v.id}.mp3`))).map(v => ({ ...v, ref: existsSync(path.join(d(v.ref || v.id), "ref.wav")) ? `/voice/voices/${v.ref || v.id}/ref.wav` : null, text: txt(v.ref || v.id), sample: existsSync(path.join(ROOT, "voice", "samples", `voice_${v.id}.mp3`)) ? `/voice/samples/voice_${v.id}.mp3` : null })) }; },
   "POST /api/new": () => { const id = "p" + Date.now().toString(36) + (me().admin ? "" : randomBytes(5).toString("hex"));
     if (!me().admin && api["GET /api/projects"]().projects.length >= 40) throw new Error("작업은 40개까지 만들 수 있어요. 안 쓰는 작업을 지워 주세요");
     mkdirSync(pdir(id), { recursive: true });
     const p = { id, ...(me().admin ? {} : { owner: me().id }), name: "새 작업 " + today(), created: today(), ts: Date.now(), state: "new", profile: profiles()[0]?.id || "", links: [], materials: [], info: "", sources: [], vids: {} };
     save(p); return { project: { ...p, sub: subOf(p) } }; },
-  "POST /api/update": b => { const p = load(b.id); guard(b, p); clip(b, 200000); if (b.links !== undefined) b.links = okLinks(b.links); if (b.layout) adminOnly(); for (const k of ["links", "materials", "info", "profile"]) if (b[k] !== undefined) p[k] = b[k];
+  "POST /api/update": b => { const p = load(b.id), was = structuredClone(p), by = me().by || "claude"; guard(b, p); clip(b, 200000); if (b.links !== undefined) b.links = okLinks(b.links); if (b.layout) adminOnly(); for (const k of ["links", "materials", "info", "profile"]) if (b[k] !== undefined) p[k] = b[k];
     if (b.cast && typeof b.cast == "object") p.cast = Object.keys(b.cast).length ? b.cast : null;
-    if (Number.isInteger(b.cover) && p.covers?.[b.cover]) { p.cover = p.covers[b.cover]; if (p.coverFiles?.[b.cover]) p.coverFile = p.coverFiles[b.cover]; }
+    if (Number.isInteger(b.cover) && !b.covers && p.covers?.[b.cover]) { p.cover = p.covers[b.cover]; if (p.coverFiles?.[b.cover]) p.coverFile = p.coverFiles[b.cover]; }
     if (b.agent && typeof b.agent == "object") p.agent = Object.fromEntries(["account", "topic", "ego", "count"].map(k => [k, String(b.agent[k] ?? "").slice(0, 300)]));
     if (b.perf && typeof b.perf == "object") p.perf = { ...(p.perf || {}), ...b.perf };
     if (Array.isArray(b.finalLines)) { p.final = { ...(p.final || {}), lines: b.finalLines.map(String) };
@@ -88,8 +101,10 @@ const api = {
         b.finalLines.forEach((l, i) => { p.plan[i].line = l; if (p.pairs?.[i]) p.pairs[i][3][1] = l; });
         // AI가 쓴 수정 대본을 적용한 것은 사용자가 고친 것이 아니다 → 배울 자료(learn/)에 들어가지 않게 초안도 같이 바꾼다
         if (p.aiDraft) p.aiDraft.lines = b.finalLines.map(l => String(l).replace(/<[^>]+>/g, "")); } }
-    if (Array.isArray(b.covers)) { p.covers = b.covers.map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "", ...(c.from ? { from: String(c.from) } : {}), ...(c.logo ? { logo: String(c.logo) } : {}) }));
-      p.cover = p.covers[Number.isInteger(b.cover) ? b.cover : 0] || p.cover; p.coverFiles = []; }
+    if (Array.isArray(b.covers)) { const key = c => [c?.band || "", c?.l1 || "", c?.l2 || ""].join("|"), had = new Map((p.covers || []).map((c, i) => [key(c), p.coverFiles?.[i]])), sameBg = typeof b.coverBg != "string" || b.coverBg == (p.coverBg || "");
+      p.covers = b.covers.map(c => ({ band: String(c.band || ""), l1: String(c.l1 || ""), l2: String(c.l2 || ""), type: c.type || "", why: c.why || "", ...(c.from ? { from: String(c.from) } : {}), ...(c.logo ? { logo: String(c.logo) } : {}) }));
+      // 글자와 배경이 그대로인 표지는 그려 둔 이미지를 계속 쓴다
+      p.cover = p.covers[Number.isInteger(b.cover) ? b.cover : 0] || p.cover; p.coverFiles = p.covers.map(c => sameBg && had.get(key(c)) || null); p.coverFile = p.coverFiles[Math.max(0, p.covers.indexOf(p.cover))] || p.coverFile; }
     if (typeof b.coverBg == "string") p.coverBg = b.coverBg;
     if (b.sound && typeof b.sound == "object") p.sound = { ...(b.sound.off ? { off: true } : {}), ...(typeof b.sound.bgm == "string" && b.sound.bgm ? { bgm: b.sound.bgm } : {}), ...(b.sound.sfx === false ? { sfx: false } : {}) };
     if (b.format == "dialog" || b.format == "solo") p.format = b.format;
@@ -100,7 +115,15 @@ const api = {
     // 문장별 화자·미디어 선택
     if (b.layout && typeof b.layout == "object") { p.layout = { ...b.layout, lock: true }; p.coverFiles = []; }
     if (Array.isArray(b.staging)) b.staging.forEach((s, i) => { if (p.plan?.[i]) { p.plan[i].speaker = s.speaker || null; p.plan[i].expr = s.expr || "neutral"; p.plan[i].turns = Array.isArray(s.turns) ? s.turns.map(t => ({ speaker: t.speaker || null, expr: t.expr || "neutral", ...(t.voice ? { voice: t.voice } : {}) })) : undefined; p.plan[i].media = s.media?.file ? s.media : null; } });
-    save(p); return { ok: true, rev: revOf(p) }; },
+    const ch = J.diff(was, p); if (by != "human") J.guardHuman(pdir(p.id), ch);
+    save(p); J.record(pdir(p.id), by, ch); return { ok: true, rev: revOf(p), changed: ch.map(c => c[0]) }; },
+  // 클로드가 일을 이어받는 곳: 사람이 고친 것·부탁한 것 + 다음에 할 일. 부르면 "봤음"으로 적힌다(peek=1 이면 안 적음)
+  "GET /api/next": q => { const p = load(q.id), r = J.next(pdir(p.id), p, jobOf(p.id)); if (!q.peek) J.seen(pdir(p.id)); return r; },
+  "GET /api/log": q => { load(q.id); const L = J.journal(pdir(q.id)); return { seen: L.seen, items: L.items.slice(-120) }; },
+  // 사람의 부탁(화면) / 클로드의 한 줄 보고·답
+  "POST /api/note": b => { load(b.id); const text = clip(String(b.text || "").trim(), 4000); if (!text) throw new Error("내용을 적어 주세요"); const d = pdir(b.id), human = me().by == "human";
+    if (b.reply) { const L = J.journal(d), q = L.items.find(x => x.n == b.reply && x.kind == "ask"); if (!q) throw new Error("없는 부탁 번호예요"); q.done = Date.now(); writeJ(path.join(d, "log.json"), L); }
+    return J.note(d, { by: human ? "human" : "claude", kind: human ? "ask" : "say", text, ...(b.page ? { page: String(b.page).slice(0, 80) } : {}), ...(b.reply ? { reply: b.reply } : {}) }); },
   "GET /api/me": () => ({ user: me() }),
   "POST /api/rename": b => { const p = load(b.id); p.name = String(b.name).slice(0, 60); save(p); return { ok: true }; },
   "POST /api/delete": b => { load(b.id); mkdirSync(TRASH, { recursive: true }); renameSync(pdir(b.id), path.join(TRASH, b.id + "_" + Date.now())); return { ok: true }; },
@@ -113,7 +136,9 @@ const api = {
     if (!p.links.length) throw new Error("레퍼런스 링크를 넣어 주세요");
     p.state = "analyzing"; save(p);
     const { analyze } = await import("./pipeline/analyze.mjs");
-    startJob(p.id, "analyze", log => analyze(pdir(p.id), profiles().find(x => x.id == p.profile), log)); return { ok: true }; },
+    startJob(p.id, "analyze", async log => { const pr = profiles().find(x => x.id == p.profile); await analyze(pdir(p.id), pr, log);
+      // 기획이 끝나면 화면 틀과 표지까지 이어서 만든다(썸네일 화면을 열었을 때 바로 보이게)
+      try { await withLayout(p.id, log); const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); } catch (e) { log("표지는 썸네일 화면에서 다시: " + String(e.message || e).slice(-120)); } }); return { ok: true }; },
   "POST /api/refan": async b => { const p = load(b.id);
     if (b.links) p.links = okLinks(b.links); if (b.perf && typeof b.perf == "object") p.perf = { ...(p.perf || {}), ...b.perf };
     if (!p.links.length) throw new Error("레퍼런스 링크를 넣어 주세요"); save(p);
@@ -125,7 +150,7 @@ const api = {
     if (Number.isInteger(b.cover) && p.covers?.[b.cover]) p.cover = p.covers[b.cover]; else if (p.covers?.length && !p.covers.some(c => c.l1 == p.cover?.l1 && c.l2 == p.cover?.l2)) p.cover = p.covers[0];
     save(p);
     const { thumbs } = await import("./pipeline/thumbs.mjs");
-    startJob(p.id, "thumbs", log => thumbs(pdir(p.id), profiles().find(x => x.id == p.profile), log)); return { ok: true }; },
+    startJob(p.id, "thumbs", async log => { await withLayout(p.id, log); await thumbs(pdir(p.id), profiles().find(x => x.id == p.profile), log); }); return { ok: true }; },
   "GET /api/theory": async () => { const { THEORY } = await import("./pipeline/refan.mjs"); return THEORY; },
   "POST /api/render": async b => { const p = load(b.id); guard(b, p);
     if (!(p.plan || []).length) throw new Error("먼저 기획하기로 기획안을 만들어 주세요");
@@ -138,7 +163,7 @@ const api = {
         const q0 = load(p.id), cur = (q0.plan || []).map(x => String(x.line).replace(/<[^>]+>/g, "")).join("\n");
         if (q0.stagedFor != null && q0.stagedFor != cur) { try { await an.restage(pdir(p.id), pr, log); } catch (e) { log("화면 다시 짜기 실패(그대로 제작): " + String(e.message || e).slice(-120)); } }
         // 화면 틀(고정판/장면 카드)은 중점 레퍼런스의 디자인에서 정한다. 대본이 바뀌었거나 아직 없으면 다시 정한다
-        const q1 = load(p.id); if (q1.layout?.lock !== true && q1.layoutFor != cur) { try { await an.layout(pdir(p.id), log); } catch (e) { log("화면 틀 정하기 실패(그대로 제작): " + String(e.message || e).slice(-120)); } } }
+        const q1 = load(p.id); const held = q1.layout?.lock === true; if (held ? an.stale(q1) : q1.layoutFor != cur) { try { await an.layout(pdir(p.id), log, { keep: held }); } catch (e) { log("화면 틀 정하기 실패(그대로 제작): " + String(e.message || e).slice(-120)); } } }
       await mod.produce(pdir(p.id), pr, log);
       const q = load(p.id); if (q.covers?.length) { const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); } }); return { ok: true }; },
   // 이번 음성이 마음에 안 들 때: 지금 대본의 음성을 전부 버리고 다시는 쓰지 않는다(다음 제작에서 새로 만든다)
@@ -152,6 +177,12 @@ const api = {
     startJob(p.id, "layout", async log => { const m = await import("./pipeline/analyze.mjs"); await m.layout(pdir(p.id), log); }); return { ok: true }; },
   "POST /api/thumb1": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
     const { thumbOne } = await import("./pipeline/thumbs.mjs"); return { ok: true, file: await thumbOne(pdir(p.id), profiles().find(x => x.id == p.profile), b.i | 0) }; },
+  // 내려받기: 브라우저를 거치지 않고 이 PC의 다운로드 폴더에 바로 넣는다(앱 안 브라우저는 저장을 막는 경우가 있다)
+  "POST /api/save": b => { adminOnly(); const p = load(b.id), src = b.what == "video" ? Object.values(p.vids || {}).find(v => v.role == "out")?.src : p.coverFiles?.[b.i | 0];
+    const f = src && path.join(pdir(p.id), "out", path.basename(src)); if (!f || !existsSync(f)) throw new Error("아직 파일이 없어요");
+    const d = downloads(); mkdirSync(d, { recursive: true }); const base = String(p.name).replace(/[\\/:*?"<>|]/g, " ").trim().slice(0, 60) + (b.what == "video" ? "" : ` 썸네일 ${(b.i | 0) + 1}`), ext = path.extname(f);
+    let name = base + ext; for (let n = 2; existsSync(path.join(d, name)); n++) name = `${base} (${n})${ext}`;
+    cpSync(f, path.join(d, name)); return { name, dir: d }; },
   "POST /api/covers": async b => { const p = load(b.id); if (!p) throw new Error("작업 없음");
     startJob(p.id, "covers", async log => { const pr = profiles().find(x => x.id == p.profile); const m = await import("./pipeline/analyze.mjs"); await m.covers(pdir(p.id), pr, log);
       const { thumbs } = await import("./pipeline/thumbs.mjs"); await thumbs(pdir(p.id), pr, log); }); return { ok: true }; },
@@ -164,8 +195,9 @@ const api = {
     if (!me().admin && api["GET /api/projects"]().projects.length >= 40) throw new Error("작업은 40개까지 만들 수 있어요");
     cpSync(pdir(b.id), pdir(id), { recursive: true, filter: s => !/[\\/]out[\\/](capcut|frames)([\\/]|$)/.test(s) });
     const f = path.join(pdir(id), "project.json"), q = JSON.parse(readFileSync(f, "utf8").split(`/work/${b.id}/`).join(`/work/${id}/`));
+    for (const [k, v] of Object.entries(q.vids || {})) if (v.framesDir) v.framesDir = path.join(pdir(id), "refs", k, "frames");
     q.id = id; if (!me().admin) q.owner = me().id; q.name = (p.name + " 복사본").slice(0, 60); q.created = new Date().toISOString().slice(0, 10); writeFileSync(f, JSON.stringify(q, null, 1));
-    rmSync(path.join(pdir(id), "job.json"), { force: true }); return { id }; },
+    for (const f of ["job.json", "log.json"]) rmSync(path.join(pdir(id), f), { force: true }); return { id }; },
 };
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -188,7 +220,7 @@ http.createServer(async (req, res) => {
     if (!user && !open) return json(403, { error: "이 PC에서만 열 수 있어요" });
     // 화면이 다른 주소에 있으면(같은 사이트가 아니면) 쓰기 요청을 받지 않는다
     if (req.method != "GET" && req.headers.origin && ![req.headers["x-forwarded-host"], req.headers.host].includes(new URL(req.headers.origin).host)) return json(403, { error: "허용되지 않은 요청이에요" });
-    return await ctx.run(user || OWNER, async () => {
+    return await ctx.run({ ...(user || OWNER), by: req.headers["x-by"] == "page" ? "human" : "claude" }, async () => {
     if (p == "/api/upload" && req.method == "PUT") {       // 소재 파일 올리기
       const P = load(u.searchParams.get("id")), name = path.basename(u.searchParams.get("name") || "file").replace(/[^\w.\-가-힣 ]/g, "_");
       if (!me().admin && (!/\.(jpe?g|png|webp|svg|mp4|mov|mp3|wav|m4a)$/i.test(name) || P.sources.length >= 40)) throw new Error("올릴 수 없는 파일이에요");
@@ -196,7 +228,7 @@ http.createServer(async (req, res) => {
       let n = 0; req.on("data", d => { n += d.length; if (n > MAX) req.destroy(new Error("파일이 너무 커요 (300MB까지)")); });
       try { await new Promise((ok, no) => { req.on("error", no); req.pipe(createWriteStream(dst)).on("finish", ok).on("error", no); }); if (n > MAX) throw new Error("파일이 너무 커요 (300MB까지)"); }
       catch (e) { rmSync(dst, { force: true }); throw e; }
-      if (!P.sources.includes(name)) P.sources.push(name); save(P); return json(200, { name });
+      if (!P.sources.includes(name)) P.sources.push(name); save(P); J.note(pdir(P.id), { by: me().by, kind: "file", text: name }); return json(200, { name });
     }
     if (p.startsWith("/api/")) {
       const h = api[`${req.method} ${p}`]; if (!h) return json(404, { error: "없는 기능이에요" });

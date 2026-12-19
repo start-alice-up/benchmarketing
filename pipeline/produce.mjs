@@ -1,11 +1,11 @@
 // 제작하기: 대본 → AI 음성 → 장면 캡처 → MP4 → 숫자 비교 → 셀프 피드백
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { askJSON } from "./ai.mjs";
 import { refTable, styleNote } from "./analyze.mjs";
-import { duration, frames, lufs } from "./media.mjs";
+import { duration, fitBg, frames, lufs } from "./media.mjs";
 import { must, readJ, writeJ, pad, existsSync, ENV } from "./util.mjs";
 import { coverBg, coverScene, coverBoard } from "./thumbs.mjs";
 import { measureRefs, pickSound, mixSound } from "./sound.mjs";
@@ -25,7 +25,16 @@ export function boardData(P, scenes, dir) { const L = P.layout; if (!L) return n
       const w = k ? W.find((x, i) => bare(W.slice(i, i + 3).map(y => y.w).join("")).startsWith(k.slice(0, Math.max(2, Math.min(4, k.length))))) : null;
       return { ...c, s: +(w ? w.s : (S.speak?.[0] ?? S.start ?? 0)).toFixed(2), e: +Math.min(S.end ?? 1e9, adLast && S == last ? adAt : 1e9).toFixed(2) }; });
     cards.forEach((c, i) => { const nx = cards[i + 1]; if (nx && nx.s > c.s && nx.s < c.e) c.e = nx.s; });   // 한 문장에 카드가 둘이면 다음 카드가 뜰 때 바꾼다
-    return { ...L, cards, adLast, adAt }; }
+    // 장면 컷(cuts): 그 문장을 말하는 동안 배경을 다른 영상으로 바꾼다(인물 → 휴대폰 쓰는 손처럼)
+    const shots = (L.cuts || []).map(c => { const S = scenes[(c.line | 0) - 1]; return S && { file: c.bg, s: S.start, e: S == last && adLast ? adAt : S.end }; }).filter(Boolean);
+    // 카드 줄마다 동그라미가 있고, 그 줄을 말하는 순간 칠해진다. 줄의 낱말을 못 찾으면 카드가 떠 있는 시간을 나눠 쓴다
+    cards.forEach(c => { const S = scenes[(c.line | 0) - 1], W = (S?.words || []).filter(w => w.s >= c.s - 0.01 && w.s < c.e), n = (c.rows || []).length; let from = 0;
+      c.at = (c.rows || []).map((r, k) => { const toks = String(r).split(/\s+/).map(bare).filter(x => x.length > 1); let hit = -1;
+        for (const tk of toks) { const i = W.findIndex((w, j) => j >= from && bare(w.w).startsWith(tk.slice(0, 2))); if (i >= 0 && (hit < 0 || i < hit)) hit = i; }
+        if (hit >= 0) from = hit + 1; return +(hit >= 0 ? W[hit].s : c.s + (c.e - c.s) * 0.7 * k / Math.max(1, n)).toFixed(2); });
+      c.at.forEach((t, k) => { if (k && t < c.at[k - 1]) c.at[k] = c.at[k - 1] + 0.2; }); });
+    const icf = L.icon && path.join(dir, "src", path.basename(L.icon));
+    return { ...L, icon: icf && existsSync(icf) ? pathToFileURL(icf).href : null, cards, shots, adLast, adAt }; }
   if (L.type != "board" || !(L.items || []).length) return null;
   const bare = x => String(x || "").replace(/[^0-9A-Za-z가-힣]/g, ""), src = f => { const p = f && path.join(dir, "src", path.basename(f)); return p && existsSync(p) ? pathToFileURL(p).href : null; };
   let prev = 0; const items = L.items.map(it => { const S = scenes[Math.min(scenes.length - 1, Math.max(0, (it.line | 0) - 1))] || {}, W = S.words || [], k = bare(it.key);
@@ -74,8 +83,9 @@ async function prepMedia(m, i, s, dir, out) {
 export async function produce(dir, profile, log) {
   const pf = path.join(dir, "project.json"), P = readJ(pf), out = path.join(dir, "out");
   if (P.plan.some(p => /○○/.test(p.line))) throw new Error("대본에 ○○(확인 안 된 내용)가 남아 있어요. 수정하기로 채우거나 지운 뒤 다시 눌러 주세요.");
-  // 이전 결과 지우기. 화면에서 재생 중인 영상은 잠겨 있을 수 있어 못 지운 파일은 그대로 두고 새 이름으로 만든다
-  try { rmSync(out, { recursive: true, force: true, maxRetries: 3 }); } catch { }
+  // 이전 결과 지우기. 완성 영상·표지·컷 그림은 새것이 다 될 때까지 남긴다(제작 중에도 화면에서 보고 내려받을 수 있게)
+  const KEEP = /^(result_.*\.mp4|cover.*\.jpg|frames)$/;
+  if (existsSync(out)) for (const f of readdirSync(out)) if (!KEEP.test(f)) try { rmSync(path.join(out, f), { recursive: true, force: true, maxRetries: 3 }); } catch { }
   mkdirSync(path.join(out, "tts"), { recursive: true });
 
   // 1) AI 음성
@@ -107,15 +117,16 @@ export async function produce(dir, profile, log) {
   if (dialog) { pick = (vcAll.list || []).find(x => x.id == roles.analyst) || pick; qd = qdOf(pick);
     for (const u of units) { const d = path.join(root, "voice", "voices", roles[u.role || "analyst"] || ""); if (existsSync(path.join(d, "ref.wav"))) { u.ref = path.join(d, "ref.wav"); u.ref_text = path.join(d, "ref.txt"); } }
     writeFileSync(path.join(out, "lines.json"), JSON.stringify(units)); }
-  // 기본 엔진(engine: "qwen1"): 사용자가 고른 08:50 영상의 음성 코드 그대로(tts_qwen_v1.py). 문장마다 한 목소리로 읽고, 문장 사이 쉼은 고정값(GAP·TURN_GAP)
-  if (!made && profile?.tts != "edge" && pick?.engine == "qwen1" && existsSync(qwPy) && existsSync(path.join(qd, "ref.wav")) && !units.some(u => u.speaker)) {
+  // 기본 엔진(engine: "qwen1"): 사용자가 고른 08:50 영상의 음성 코드 그대로(tts_qwen_v1.py). 문장마다 한 목소리로 읽고, 문장 사이 쉼은 고정값(GAP·TURN_GAP).
+  // 목소리에 flow: true 가 있으면 여러 문장을 이어서 한 번에 읽힌다(tts_flow.py). 쉼은 실제로 쉰 길이(gaps.json)
+  if (!made && profile?.tts != "edge" && pick?.engine == "qwen1" && existsSync(qwPy) && existsSync(path.join(qd, "ref.wav"))) {
     log(`목소리: ${pick.name}`);
     try { rmSync(path.join(out, "tts", "gaps.json"), { force: true }); GAP = 0.3; TURN_GAP = 0.16;   // 그때 영상의 문장 사이 쉼
       // 대본·목소리·속도가 그대로면 지난번에 만든 음성을 그대로 쓴다(화면만 고쳐 다시 만들 때 10분을 아낀다). 음성 코드는 건드리지 않는다
       const { createHash } = await import("node:crypto"), { cpSync, readFileSync } = await import("node:fs");
-      const key = createHash("sha1").update(readFileSync(path.join(qd, "ref.wav"))).update(String(P.speed || pick.speed || 1) + "|" + units.map(u => u.text).join("\n")).digest("hex").slice(0, 20), kd = path.join(root, "voice", "cache", "q1_" + key);
+      const key = createHash("sha1").update(readFileSync(path.join(qd, "ref.wav"))).update(String(P.speed || pick.speed || 1) + "|" + units.map(u => u.text).join("\n")).digest("hex").slice(0, 20), kd = path.join(root, "voice", "cache", (pick.flow ? "f1_" : "q1_") + key);
       if (existsSync(path.join(kd, "timings.json"))) { cpSync(kd, path.join(out, "tts"), { recursive: true }); log("지난번 음성 그대로 사용"); }
-      else { await must(qwPy, [path.join(here, "tts_qwen_v1.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 3000000 }); cpSync(path.join(out, "tts"), kd, { recursive: true }); }
+      else { await must(qwPy, [path.join(here, pick.flow ? "tts_flow.py" : "tts_qwen_v1.py"), path.join(out, "lines.json"), path.join(out, "tts"), path.join(qd, "ref.wav"), path.join(qd, "ref.txt"), String(P.speed || pick.speed || 1)], { timeout: 3000000 }); cpSync(path.join(out, "tts"), kd, { recursive: true }); }
       made = true; }
     catch (e) { log("음성 실패 → 다른 엔진으로 만듭니다: " + String(e.message || e).slice(-160)); }
   }
@@ -199,8 +210,14 @@ export async function produce(dir, profile, log) {
   // 고정판 배경: 사람이 말하는 영상 한 개를 프레임으로 풀어 둔다(레퍼런스가 인물 영상일 때)
   if (board && P.layout.bg) { const f = path.join(dir, "src", path.basename(P.layout.bg));
     if (existsSync(f) && /\.(mp4|mov|webm)$/i.test(f)) { log(`배경 영상 준비하는 중… ${P.layout.bg}`); const d = path.join(out, "_media", "board"); mkdirSync(d, { recursive: true });
-      await must("ffmpeg", ["-y", "-loglevel", "error", "-i", f, "-vf", `fps=${FPS},scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920`, "-q:v", "3", path.join(d, "%05d.jpg")], { timeout: 600000 });
-      const { readdirSync } = await import("node:fs"); const n = readdirSync(d).length; if (n) { board.bg = { dir: fileUrl(d), n, fps: FPS }; board.person = true; } } }
+      await must("ffmpeg", ["-y", "-loglevel", "error", "-i", f, "-vf", `fps=${FPS},` + (P.layout.type == "panel" ? fitBg(P.layout.heads?.[path.basename(f)]) : fitBg()), "-q:v", "3", path.join(d, "%05d.jpg")], { timeout: 600000 });
+      const n = readdirSync(d).length; if (n) { board.bg = { dir: fileUrl(d), n, fps: FPS }; board.person = true; }
+      const clips = {}; for (const sh of board.shots || []) { const g = path.join(dir, "src", path.basename(sh.file || "")); if (!existsSync(g) || !/\.(mp4|mov|webm)$/i.test(g)) continue;
+        if (!clips[g]) { const gd = path.join(out, "_media", "cut" + Object.keys(clips).length); mkdirSync(gd, { recursive: true }); log(`배경 영상 준비하는 중… ${path.basename(g)}`);
+          await must("ffmpeg", ["-y", "-loglevel", "error", "-i", g, "-vf", `fps=${FPS},` + fitBg(P.layout.heads?.[path.basename(g)]), "-q:v", "3", path.join(gd, "%05d.jpg")], { timeout: 600000 });
+          clips[g] = { dir: fileUrl(gd), n: readdirSync(gd).length, fps: FPS, t: 0 }; }
+        sh.clip = { ...clips[g], from: clips[g].t }; clips[g].t += sh.e - sh.s; }   // 같은 영상을 또 쓰면 지난번에 멈춘 곳부터
+    } }
   const data = { board, who: profile?.handle || profile?.name || "", disclaimer: profile?.disclaimer || "", theme: profile?.theme, dur, scenes, chars: cast };
   const fdir = path.join(out, "_frames"); mkdirSync(fdir, { recursive: true });
   const browser = await chromium.launch({ channel: "msedge" });
@@ -209,7 +226,7 @@ export async function produce(dir, profile, log) {
     await page.goto(pathToFileURL(path.join(here, "scene", "scene.html")).href);
     await page.evaluate(() => document.fonts.ready);
     const shot = async (tt, f) => { await page.evaluate(x => window.seek(x), tt); await page.screenshot({ path: f, clip: { x: 0, y: 0, width: W, height: H }, type: "jpeg", quality: 92 }); };
-    if (P.cover) { await page.evaluate(d => window.setup(d), { ...data, board: coverBoard(P, dir, P.cover), cover: true, dur: 1, scenes: [coverScene(P.cover, coverBg(P, dir))] });
+    if (P.cover) { await page.evaluate(d => window.setup(d), { ...data, board: coverBoard(P, dir, P.cover), cover: true, dur: 1, scenes: [coverScene(P.cover, await coverBg(P, dir))] });
       await shot(0.5, path.join(out, "cover.jpg")); P.coverFile = `/work/${P.id}/out/cover.jpg`; }
     await page.evaluate(d => window.setup(d), data);
     const n = Math.round(dur * FPS);
@@ -249,6 +266,7 @@ export async function produce(dir, profile, log) {
   P.timeline = scenes.map((s, i) => ({ start: s.start, end: s.end, scene: s.scene, line: lines[i] }));
   P.pairs.forEach((p, i) => { p[3][0] = `${scenes[i].start.toFixed(1)}–${scenes[i].end.toFixed(1)}s`; p[3][2] = [i + 1]; });
   P.state = "done"; P.fb = null; writeJ(pf, P);
+  for (const f of readdirSync(out)) if (/^result_.*\.mp4$/.test(f) && f != mp4name) try { rmSync(path.join(out, f), { force: true }); } catch { }   // 새 영상이 등록된 뒤에 옛 영상을 지운다(재생 중이면 남는다)
 
   // 5) 셀프 피드백
   log("셀프 피드백 쓰는 중…");

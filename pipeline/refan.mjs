@@ -75,6 +75,7 @@ ${ev3.join(", ") || "(없음)"}
 - hook.formulas: 첫 3초에 쓰인 성공 공식 번호와 구체적인 연출. hook.copy: 쓰인 카피·후킹·심화 훅과 심리 자극 방식.
 - formulas: 영상 전체에 쓰인 성공 공식(번호, 어디서 어떻게).
 - timeline: 컷 흐름대로 [시작~끝] 내레이션 / 화면 자막 / 장면.
+- script: 받아쓰기를 처음부터 끝까지 읽고 적습니다. tone(누구에게 어떤 사이로 말하는지, 문장 길이, 속도감 한두 문장), endings(실제로 쓴 말끝 3~6개, 예: ~거 아셨어요?, ~하시면 돼요), phrases(말을 걸거나 넘어갈 때 쓴 짧은 말 2~5개), points(말한 내용을 순서대로 3~8줄, 사례·비유·이유까지), facts(시청자에게 쓸모 있는 정보: 기능 이름·누르는 순서·숫자·조건. 받아쓰기나 화면에 실제로 나온 것만, 잘못 받아쓴 말은 화면 글자로 바로잡아서).
 - design: 글씨체(굵기·크기 느낌·정렬), 자막 방식(위치·줄 수·강조 방법), 배치(화면을 어떻게 나눠 쓰는지), 주요 색(#hex 3~5개), take(가져올 것 3~5개), drop(빼야 할 것 2~4개 — 조잡하거나 읽기 어려운 것).
 - thumb: 표지에 적힌 글, 배치, take, drop, 그리고 "표지 = [..] + [..]" 꼴의 공식.
 
@@ -85,6 +86,7 @@ ${ev3.join(", ") || "(없음)"}
  "formulas":[{"n":1,"how":"","at":"#2"}],
  "format":{"types":[4],"goal":"노출|전환","intro":"","mid":"","outro":""},
  "timeline":[{"s":0.00,"e":9.80,"narr":"","sub":"","scene":""}],
+ "script":{"tone":"","endings":[""],"phrases":[""],"points":[""],"facts":[""]},
  "selling":[{"n":17,"how":""}],
  "design":{"font":"","caption":"","layout":"","colors":["#000000"],"take":[""],"drop":[""]},
  "thumb":{"text":"","layout":"","take":[""],"drop":[""],"formula":""}}`;
@@ -96,6 +98,7 @@ export async function refan(dir, log) {
   const pf = path.join(dir, "project.json");
   await ingest(dir, log);
   let P = readJ(pf); P.ra ||= {}; P.perf ||= {};
+  for (const [k, v] of Object.entries(P.vids || {})) if (v.framesDir) v.framesDir = path.join(dir, "refs", k, "frames");   // 폴더를 옮겨도 사진을 찾게
   for (const k of Object.keys(P.vids).filter(x => P.vids[x].role == "ref")) {
     const V = P.vids[k], rd = path.join(dir, "refs", k), tag = Object.keys(P.vids).length > 1 ? k.toUpperCase() + " " : "";
     log(`레퍼런스 ${tag}첫 3초 프레임 뽑는 중…`);
