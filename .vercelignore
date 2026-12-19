@@ -1,4 +1,4 @@
-# 버셀에는 web/ 만 올린다. "전부 빼고 web만 남기기(/* + !/web)"로 적으면 web 안까지 지워져 404가 된다
+# 버셀에는 web/ 만 올린다. 배포는 성공인데 404가 나오면 버셀 설정의 Root Directory 가 비어 있는지 본다
 /.claude
 /assets
 /docs
