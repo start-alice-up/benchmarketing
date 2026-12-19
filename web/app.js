@@ -411,6 +411,7 @@ function showStart() { document.body.classList.add("hosted"); $("stRepo").href =
 function drawStart() { const v = id => $(id).value.trim().replace(/\s+/g, " "), ad = v("stAd"), ref = v("stRef");
   $("stPrompt").value = `${BRAND.repo} 저장소를 내 PC에 받아 줘.
 받은 폴더의 AGENTS.md를 읽고 그대로 따라 줘.
+나에게 물어볼 것은 선택 카드로만, 한 번에 모아서 물어봐 줘.
 
 1. README.md의 "필요한 것"이 깔려 있는지 확인하고, 없는 것은 나에게 물어보고 설치해 줘.
 2. npm install 을 한 뒤 node tools/setup.mjs 를 돌려 줘.
